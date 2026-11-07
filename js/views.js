@@ -12,6 +12,58 @@ window.Views = (() => {
 
     /* ---------------- Listado en tabla ---------------- */
 
+    /* Sustituye el chip de estado por un <select> para cambiarlo
+     * sin abrir el modal: solo hace falta hacer clic en la celda. */
+    function startStatusEdit(cell, request, closed) {
+        if (cell.querySelector("select")) return;
+
+        const original = cell.innerHTML;
+
+        const select = document.createElement("select");
+        select.className = "status-select";
+        select.setAttribute("aria-label", "Cambiar estado de la solicitud");
+
+        const options = Object.entries(statuses)
+            .map(([key, label]) => ({ value: key, label }));
+
+        options.push({ value: "cerrada", label: "Finalizada" });
+
+        options.forEach(option => {
+            const element = document.createElement("option");
+            element.value = option.value;
+            element.textContent = option.label;
+            select.appendChild(element);
+        });
+
+        select.value = closed ? "cerrada" : request.status;
+
+        // data-status pinta el selector con el mismo color del chip
+        // de la tabla y de las opciones del desplegable.
+        select.dataset.status = select.value;
+
+        cell.replaceChildren(select);
+        select.focus();
+
+        let applied = false;
+
+        select.addEventListener("change", () => {
+            applied = true;
+            select.dataset.status = select.value;
+            window.App.changeRequestStatus(request.id, select.value);
+        });
+
+        select.addEventListener("blur", () => {
+            if (!applied) cell.innerHTML = original;
+        });
+
+        select.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                applied = false;
+                cell.innerHTML = original;
+            }
+        });
+    }
+
     function renderTable(requests, options = {}) {
         const body = $(options.body || "#solicitudesTableBody");
         const empty = $(options.empty || "#solicitudesEmpty");
@@ -30,11 +82,10 @@ window.Views = (() => {
             const closed = Boolean(request.closed);
 
             const stateChip = closed
-                ? `<span class="status-chip status-chip--cerrada">Cerrada</span>`
+                ? `<span class="status-chip status-chip--cerrada">Finalizada</span>`
                 : `<span class="status-chip status-chip--${escapeHTML(request.status)}">
                         ${escapeHTML(statuses[request.status] || request.status)}
                    </span>`;
-
             const toggleButton = closed
                 ? `<button type="button" class="button button--secondary button--sm"
                         data-reopen-id="${escapeHTML(request.id)}">
@@ -52,19 +103,33 @@ window.Views = (() => {
                     </span>
                 </td>
                 <td>
-                    <strong>${escapeHTML(request.studentName)}</strong>
-                    <span class="data-table__sub">
-                        ${escapeHTML(request.studentEnrollment || "Sin matrícula")}
-                    </span>
+                    <div class="data-table__clip">
+                        <strong>${escapeHTML(request.studentName)}</strong>
+                        <span class="data-table__sub">
+                            ${escapeHTML(request.studentEnrollment || "Sin matrícula")}
+                        </span>
+                    </div>
                 </td>
-                <td>${escapeHTML(window.Tipos.nameOf(request.category))}</td>
+                <td>
+                    <div class="data-table__clip">
+                        ${escapeHTML(window.Tipos.nameOf(request.category))}
+                    </div>
+                </td>
                 <td>
                     <span class="priority-badge priority-badge--${escapeHTML(request.priority)}">
                         ${escapeHTML(priorities[request.priority] || "Normal")}
                     </span>
                 </td>
-                <td>${stateChip}</td>
-                <td>${escapeHTML(request.assignee || "Sin responsable")}</td>
+                <td class="data-table__status"
+                    data-status-for="${escapeHTML(request.id)}"
+                    title="Clic para cambiar el estado">
+                    ${stateChip}
+                </td>
+                <td>
+                    <div class="data-table__clip">
+                        ${escapeHTML(request.assignee || "Sin responsable")}
+                    </div>
+                </td>
                 <td class="${overdue && !closed ? "data-table__overdue" : ""}">
                     ${escapeHTML(formatDate(request.dueDate))}
                 </td>
@@ -85,6 +150,13 @@ window.Views = (() => {
 
             const closeBtn = row.querySelector("[data-close-id]");
             const reopenBtn = row.querySelector("[data-reopen-id]");
+            const statusCell = row.querySelector("[data-status-for]");
+
+            if (statusCell) {
+                statusCell.addEventListener("click", () => {
+                    startStatusEdit(statusCell, request, closed);
+                });
+            }
 
             if (closeBtn) {
                 closeBtn.addEventListener("click", () => {
@@ -240,7 +312,7 @@ window.Views = (() => {
                     description: "Fuera de su fecha límite"
                 },
                 {
-                    label: "Cerradas",
+                    label: "Finalizadas",
                     icon: "🗄",
                     value: String(closed),
                     description: "Casos finalizados y cerrados"

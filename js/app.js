@@ -138,7 +138,32 @@ window.App = (() => {
         );
     }
 
+    /* Coreografía del cambio de estatus en el tablero Kanban:
+     * la tarjeta primero DESAPARECE de su columna y, cuando el
+     * fundido termina, se aplican los datos y la tarjeta APARECE
+     * con "pop" en la nueva. Si el tablero no está visible solo
+     * se aplica el cambio, sin animación. */
+    function withBoardTransition(id, fromStatus, toStatus, commit) {
+        const board = $("#view-tablero");
+        const boardVisible = Boolean(board) && !board.hidden;
+
+        if (!boardVisible || !window.Kanban?.exitCard) {
+            commit();
+            return;
+        }
+
+        window.Kanban.exitCard(id, fromStatus, toStatus, () => {
+            commit();
+            window.Kanban.playStatusChange(id, fromStatus, toStatus);
+        });
+    }
+
     function closeRequest(id) {
+        const existing = window.Solicitudes.getById(id);
+        const fromStatus = existing?.closed
+            ? "cerrada"
+            : existing?.status;
+
         const saved = window.Solicitudes.close(id);
 
         if (!saved) {
@@ -150,10 +175,10 @@ window.App = (() => {
         }
 
         window.AppUtils.toast(
-            "Solicitud cerrada: aparece como resuelta y ya no se muestra en el tablero."
+            "Solicitud finalizada: aparece en la columna «Finalizadas» cuando activas ese filtro."
         );
 
-        refresh();
+        withBoardTransition(id, fromStatus, "cerrada", refresh);
     }
 
     function reopenRequest(id) {
@@ -169,7 +194,82 @@ window.App = (() => {
 
         window.AppUtils.toast("Solicitud reabierta.");
 
-        refresh();
+        withBoardTransition(id, "cerrada", saved.status, refresh);
+    }
+
+    /* Cambio de estado directo desde la tabla (clic en la celda) */
+    function changeRequestStatus(id, nextStatus) {
+        const statuses = window.AppUtils.statuses;
+        const request = window.Solicitudes.getById(id);
+
+        if (!request) {
+            window.AppUtils.toast(
+                "La solicitud ya no existe.",
+                "error"
+            );
+            refresh();
+            return;
+        }
+
+        // "Finalizada" no es un estado del flujo: cierra el expediente.
+        if (nextStatus === "cerrada") {
+            if (request.closed) {
+                refresh();
+            } else {
+                closeRequest(id);
+            }
+            return;
+        }
+
+        if (!statuses[nextStatus]) {
+            refresh();
+            return;
+        }
+
+        const fromStatus = request.closed
+            ? "cerrada"
+            : request.status;
+
+        const sameStatus = request.status === nextStatus;
+
+        if (request.closed) {
+            const reopened = window.Solicitudes.reopen(id);
+
+            if (!reopened) {
+                window.AppUtils.toast(
+                    "No se pudo reabrir la solicitud.",
+                    "error"
+                );
+                refresh();
+                return;
+            }
+
+            if (sameStatus) {
+                window.AppUtils.toast("Solicitud reabierta.");
+                withBoardTransition(id, fromStatus, nextStatus, refresh);
+                return;
+            }
+        } else if (sameStatus) {
+            refresh();
+            return;
+        }
+
+        const saved = window.Solicitudes.changeStatus(id, nextStatus);
+
+        if (!saved) {
+            window.AppUtils.toast(
+                "No se pudo actualizar el estado.",
+                "error"
+            );
+            refresh();
+            return;
+        }
+
+        window.AppUtils.toast(
+            `Estado actualizado a «${statuses[nextStatus]}».`
+        );
+
+        withBoardTransition(id, fromStatus, nextStatus, refresh);
     }
 
     function openNewModal(status = "pendiente", category = "") {
@@ -281,7 +381,114 @@ window.App = (() => {
     /* ---------------- Vista: Solicitudes ---------------- */
 
     let solPage = 1;
-    const SOL_PAGE_SIZE = 8;
+    const SOL_PAGE_SIZE = 15;
+
+    /* Ordenamiento de la tabla de Solicitudes (estilo Excel):
+     * el usuario puede ordenar desde el menú del toolbar o
+     * haciendo clic en los encabezados de columna. Ambos
+     * caminos comparten el mismo estado y se sincronizan. */
+
+    const statusOrder = Object.keys(window.AppUtils.statuses);
+
+    const solSort = { key: "createdAt", dir: "desc" };
+
+    const SOL_SORT_PRESETS = [
+        { value: "recent", key: "createdAt", dir: "desc" },
+        { value: "old", key: "createdAt", dir: "asc" },
+        { value: "due", key: "dueDate", dir: "asc" },
+        { value: "priority", key: "priority", dir: "asc" },
+        { value: "name", key: "studentName", dir: "asc" }
+    ];
+
+    function compareByField(key, a, b) {
+        switch (key) {
+            case "folio":
+                return String(a.folio ?? "")
+                    .localeCompare(String(b.folio ?? ""), "es");
+            case "studentName":
+                return String(a.studentName ?? "")
+                    .localeCompare(String(b.studentName ?? ""), "es");
+            case "category":
+                return window.Tipos.nameOf(a.category)
+                    .localeCompare(window.Tipos.nameOf(b.category), "es");
+            case "priority":
+                return (priorityOrder[a.priority] ?? 9) -
+                    (priorityOrder[b.priority] ?? 9);
+            case "status":
+                return statusOrder.indexOf(a.status) -
+                    statusOrder.indexOf(b.status);
+            case "assignee":
+                return String(a.assignee ?? "")
+                    .localeCompare(String(b.assignee ?? ""), "es");
+            case "dueDate":
+                return String(a.dueDate || "9999-12-31")
+                    .localeCompare(String(b.dueDate || "9999-12-31"));
+            case "createdAt":
+            default:
+                return String(a.createdAt ?? "")
+                    .localeCompare(String(b.createdAt ?? ""));
+        }
+    }
+
+    function applySolSort(list) {
+        const factor = solSort.dir === "asc" ? 1 : -1;
+
+        return [...list].sort((a, b) =>
+            factor * compareByField(solSort.key, a, b)
+        );
+    }
+
+    function syncSortControls() {
+        const preset = SOL_SORT_PRESETS.find(
+            item => item.key === solSort.key && item.dir === solSort.dir
+        );
+
+        const select = $("#solSortOrder");
+
+        if (select) {
+            select.value = preset ? preset.value : "custom";
+        }
+
+        document
+            .querySelectorAll("#view-solicitudes th[data-sort]")
+            .forEach(th => {
+                const active = th.dataset.sort === solSort.key;
+
+                th.setAttribute(
+                    "aria-sort",
+                    active
+                        ? (solSort.dir === "asc" ? "ascending" : "descending")
+                        : "none"
+                );
+
+                const icon = th.querySelector(".th-sort__icon");
+
+                if (icon) {
+                    icon.textContent = active
+                        ? (solSort.dir === "asc" ? "▲" : "▼")
+                        : "↕";
+                }
+            });
+    }
+
+    function toggleSolSort(key) {
+        if (solSort.key === key) {
+            solSort.dir = solSort.dir === "asc" ? "desc" : "asc";
+        } else {
+            solSort.key = key;
+            solSort.dir = "asc";
+        }
+
+        solPage = 1;
+        syncSortControls();
+        renderSolicitudes();
+    }
+
+    function resetSolSort() {
+        solSort.key = "createdAt";
+        solSort.dir = "desc";
+        syncSortControls();
+    }
 
     function getSolRequests() {
         const requests = window.Solicitudes.search({
@@ -290,11 +497,10 @@ window.App = (() => {
             status: value("#solFilterStatus")
         });
 
-        return sortRequests(
+        return applySolSort(
             showClosed
                 ? requests
-                : requests.filter(request => !request.closed),
-            value("#solSortOrder", "recent")
+                : requests.filter(request => !request.closed)
         );
     }
 
@@ -360,8 +566,8 @@ window.App = (() => {
             window.Solicitudes.search(getFilters())
         );
 
-        // El tablero NO muestra las solicitudes cerradas a menos
-        // que se active el filtro "Cerradas".
+        // El tablero NO muestra las solicitudes finalizadas a menos
+        // que se active el filtro "Finalizadas".
         const boardRequests = showClosedBoard
             ? requests
             : requests.filter(request => !request.closed);
@@ -371,10 +577,12 @@ window.App = (() => {
         renderSafely("tablero", () => {
             window.Kanban.render(boardRequests);
 
-            window.Views.renderTable(boardRequests, {
-                body: "#workspaceTableBody",
-                empty: "#workspaceEmpty"
-            });
+            // La columna "Finalizadas" solo se muestra con el filtro activo.
+            setHidden("#columnClosedCard", !showClosedBoard);
+            $("#kanbanBoard")?.classList.toggle(
+                "kanban-board--five",
+                showClosedBoard
+            );
         });
 
         renderSafely("solicitudes", renderSolicitudes);
@@ -404,6 +612,8 @@ window.App = (() => {
         const id = $("#requestId").value;
         const data = getFormData();
 
+        const previous = id ? window.Solicitudes.getById(id) : null;
+
         const saved = id
             ? window.Solicitudes.update(id, data)
             : window.Solicitudes.create(data);
@@ -417,6 +627,21 @@ window.App = (() => {
                 ? "Solicitud actualizada correctamente."
                 : "Solicitud creada correctamente."
         );
+
+        // Si el estatus cambió (o se finalizó/reabrió), la tarjeta
+        // del tablero hace la coreografía completa: desaparece de su
+        // columna y aparece con "pop" en la nueva.
+        if (previous) {
+            const before = previous.closed
+                ? "cerrada"
+                : previous.status;
+            const after = saved.closed ? "cerrada" : saved.status;
+
+            if (before !== after) {
+                withBoardTransition(id, before, after, refresh);
+                return;
+            }
+        }
 
         refresh();
     }
@@ -523,28 +748,8 @@ window.App = (() => {
         renderSolicitudes();
     }
 
-    let boardMode = "kanban";
     let showClosed = false;
     let showClosedBoard = false;
-
-    function setBoardMode(mode) {
-        boardMode = mode === "tabla" ? "tabla" : "kanban";
-
-        setHidden("#kanbanBoard", boardMode !== "kanban");
-        setHidden("#workspaceTable", boardMode !== "tabla");
-
-        $("#btnKanbanView")?.classList.toggle(
-            "view-toggle__btn--active",
-            boardMode === "kanban"
-        );
-        $("#btnTableView")?.classList.toggle(
-            "view-toggle__btn--active",
-            boardMode === "tabla"
-        );
-
-        setAttr("#btnKanbanView", "aria-pressed", String(boardMode === "kanban"));
-        setAttr("#btnTableView", "aria-pressed", String(boardMode === "tabla"));
-    }
 
     function initNavigation() {
         window.addEventListener("hashchange", () => {
@@ -594,6 +799,17 @@ window.App = (() => {
         on("#clearFiltersBtn", "click", clearFilters);
         on("#sortOrder", "change", refresh);
 
+        // Ordenar al hacer clic en los encabezados (como en Excel).
+        document
+            .querySelectorAll("#view-solicitudes th[data-sort]")
+            .forEach(th => {
+                const button = th.querySelector(".th-sort") || th;
+
+                button.addEventListener("click", () => {
+                    toggleSolSort(th.dataset.sort);
+                });
+            });
+
         on("#solSearchInput", "input", () => {
             solPage = 1;
             renderSolicitudes();
@@ -610,7 +826,17 @@ window.App = (() => {
         });
 
         on("#solSortOrder", "change", () => {
+            const preset = SOL_SORT_PRESETS.find(
+                item => item.value === value("#solSortOrder", "recent")
+            );
+
+            if (preset) {
+                solSort.key = preset.key;
+                solSort.dir = preset.dir;
+            }
+
             solPage = 1;
+            syncSortControls();
             renderSolicitudes();
         });
 
@@ -618,8 +844,8 @@ window.App = (() => {
             $("#solSearchInput").value = "";
             $("#solFilterStatus").value = "";
             $("#solFilterCategory").value = "";
-            $("#solSortOrder").value = "recent";
             solPage = 1;
+            resetSolSort();
             renderSolicitudes();
         });
 
@@ -638,14 +864,6 @@ window.App = (() => {
             setAttr("#toggleClosedBoard", "aria-pressed", String(showClosedBoard));
 
             refresh();
-        });
-
-        on("#btnKanbanView", "click", () => {
-            setBoardMode("kanban");
-        });
-
-        on("#btnTableView", "click", () => {
-            setBoardMode("tabla");
         });
 
         document.querySelectorAll("[data-new-status]").forEach(button => {
@@ -732,6 +950,7 @@ window.App = (() => {
 
         initDate();
         initEvents();
+        syncSortControls();
         refresh();
     }
 
@@ -743,7 +962,8 @@ window.App = (() => {
         openNewModal,
         openEditModal,
         closeRequest,
-        reopenRequest
+        reopenRequest,
+        changeRequestStatus
     };
 })();
 

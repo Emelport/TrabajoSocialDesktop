@@ -71,36 +71,7 @@
     margin-bottom: 0;
 }
 
-/* ---------------- Toggle Kanban / Tabla ---------------- */
-.view-toggle {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    background: #eef2f9;
-    border-radius: var(--radius-sm);
-}
-
-.view-toggle__btn {
-    padding: 7px 13px;
-    color: var(--color-text-secondary);
-    background: transparent;
-    border: 0;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all var(--transition);
-}
-
-.view-toggle__btn:hover {
-    color: var(--color-primary);
-}
-
-.view-toggle__btn--active {
-    color: var(--color-primary);
-    background: #ffffff;
-    box-shadow: var(--shadow-sm);
-}
+/* ---------------- Tablas ---------------- */
 
 .table-scroll {
     overflow-x: auto;
@@ -280,6 +251,233 @@
     gap: 6px;
     white-space: nowrap;
 }
+
+/* Corta el texto largo sin bajar de renglón */
+.data-table__clip {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ============================================================
+   Vista Solicitudes: tabla compacta (todo en una sola línea)
+   ============================================================ */
+
+#view-solicitudes .data-table {
+    min-width: 860px;
+    table-layout: fixed;
+}
+
+#view-solicitudes .data-table th {
+    padding: 7px 10px;
+    font-size: 10px;
+    letter-spacing: 0.6px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+#view-solicitudes .data-table td {
+    padding: 4px 10px;
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Alumno y matrícula en el mismo renglón */
+#view-solicitudes .data-table td strong {
+    display: inline;
+    font-size: 12px;
+}
+
+#view-solicitudes .data-table__sub::before {
+    content: "· ";
+}
+
+#view-solicitudes .data-table__sub {
+    font-size: 11px;
+}
+
+/* Anchos de columna: todo cabe sin scroll horizontal */
+#view-solicitudes .data-table th:nth-child(1) { width: 11%; } /* Folio */
+#view-solicitudes .data-table th:nth-child(2) { width: 17%; } /* Alumno */
+#view-solicitudes .data-table th:nth-child(3) { width: 14%; } /* Trámite */
+#view-solicitudes .data-table th:nth-child(4) { width: 10%; } /* Prioridad */
+#view-solicitudes .data-table th:nth-child(5) { width: 10%; } /* Estado */
+#view-solicitudes .data-table th:nth-child(6) { width: 12%; } /* Responsable */
+#view-solicitudes .data-table th:nth-child(7) { width: 12%; } /* Fecha límite */
+#view-solicitudes .data-table th:nth-child(8) { width: 14%; } /* Acciones */
+
+/* Acciones más reducidas para caber en un solo renglón */
+#view-solicitudes .data-table__actions {
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+#view-solicitudes .data-table__actions .button--sm {
+    min-height: 0;
+    padding: 5px 8px;
+    font-size: 11px;
+}
+
+/* Encabezados ordenables: clic para ordenar la columna (estilo Excel) */
+#view-solicitudes .data-table th.th-sortable {
+    padding: 0;
+}
+
+.th-sort {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 10px;
+    color: inherit;
+    background: none;
+    border: 0;
+    font: inherit;
+    line-height: 1.3;
+    letter-spacing: inherit;
+    text-align: left;
+    text-transform: inherit;
+    white-space: nowrap;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    transition: color var(--transition);
+}
+
+.th-sort:hover,
+.th-sort:focus-visible {
+    color: var(--color-primary);
+    outline: none;
+}
+
+.th-sort__icon {
+    flex: 0 0 auto;
+    font-size: 9px;
+    line-height: 1;
+    color: var(--color-primary);
+    opacity: 0.5;
+    transition: opacity var(--transition);
+}
+
+.th-sort:hover .th-sort__icon,
+th[aria-sort="ascending"] .th-sort__icon,
+th[aria-sort="descending"] .th-sort__icon {
+    opacity: 1;
+}
+
+/* Columna ordenada y estados de interacción de los encabezados */
+#view-solicitudes .data-table th.th-sortable {
+    transition: background var(--transition);
+}
+
+#view-solicitudes .data-table th.th-sortable:hover {
+    background: #eef3fb;
+}
+
+#view-solicitudes .data-table th[aria-sort="ascending"],
+#view-solicitudes .data-table th[aria-sort="descending"] {
+    color: var(--color-primary);
+    background: #eaf1fd;
+}
+
+/* Estado editable desde la propia celda:
+   al pasar el mouse el chip crece para dar la sensación de que
+   el cambio de estatus se hace justo ahí. */
+#view-solicitudes .data-table__status {
+    overflow: visible;
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+#view-solicitudes .data-table__status::after {
+    content: "▾";
+    display: inline-block;
+    margin-left: 5px;
+    font-size: 9px;
+    color: var(--color-primary);
+    opacity: 0;
+    transform: translateY(-1px);
+    transition: opacity var(--transition), transform var(--transition);
+}
+
+#view-solicitudes .data-table__status:hover {
+    background: #f4f8ff;
+}
+
+#view-solicitudes .data-table__status:hover::after {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.35);
+}
+
+#view-solicitudes .data-table__status .status-chip {
+    display: inline-block;
+    transform-origin: left center;
+    transition: transform var(--transition), box-shadow var(--transition);
+}
+
+#view-solicitudes .data-table__status:hover .status-chip {
+    transform: scale(1.14);
+    box-shadow: 0 4px 10px rgba(30, 45, 75, 0.16);
+}
+
+/* Selector con el mismo diseño que los chips de la tabla */
+.status-select {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #68758a;
+    background: #edf0f4;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: transform var(--transition), background var(--transition),
+        color var(--transition), border-color var(--transition);
+}
+
+.status-select:hover {
+    transform: scale(1.06);
+}
+
+.status-select:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    transform: scale(1.08);
+}
+
+/* Mismos colores pastel que los chips mostrados en la tabla */
+.status-select[data-status="pendiente"] { color: #9a6a10; background: #fdf3dd; }
+.status-select[data-status="proceso"] { color: #14548f; background: #e3f0fb; }
+.status-select[data-status="espera"] { color: #6b46a8; background: #f1e9fc; }
+.status-select[data-status="resuelto"] { color: #147954; background: #e3f6ee; }
+.status-select[data-status="cerrada"] {
+    color: #7a6410;
+    background: #f8f1dc;
+    border-color: #e8d9a8;
+}
+
+/* Las opciones del desplegable se ven como los chips de la tabla */
+.status-select option {
+    font-size: 12px;
+    font-weight: 700;
+    color: #68758a;
+    background: #edf0f4;
+    border-radius: 14px;
+}
+
+.status-select option[value="pendiente"] { color: #9a6a10; background: #fdf3dd; }
+.status-select option[value="proceso"] { color: #14548f; background: #e3f0fb; }
+.status-select option[value="espera"] { color: #6b46a8; background: #f1e9fc; }
+.status-select option[value="resuelto"] { color: #147954; background: #e3f6ee; }
+.status-select option[value="cerrada"] { color: #7a6410; background: #f8f1dc; }
 
 /* ---------------- Catálogo de trámites ---------------- */
 

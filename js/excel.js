@@ -14,11 +14,16 @@ window.ExcelExport = (() => {
         ],
         ["Descripción", request => request.description],
         ["Prioridad", request => priorities[request.priority] ?? request.priority],
-        ["Estado", request => statuses[request.status] ?? request.status],
+        [
+            "Estado",
+            request => request.closed
+                ? "Finalizada"
+                : (statuses[request.status] ?? request.status)
+        ],
         ["Responsable", request => request.assignee],
         ["Fecha límite", request => request.dueDate],
         ["Notas", request => request.notes],
-        ["Cerrada", request => (request.closed ? "Sí" : "No")],
+        ["¿Finalizada?", request => (request.closed ? "Sí" : "No")],
         ["Fecha de registro", request =>
             request.createdAt ? request.createdAt.slice(0, 10) : ""
         ]
@@ -41,8 +46,8 @@ window.ExcelExport = (() => {
             status: $("#solFilterStatus")?.value ?? ""
         });
 
-        // Se exporta lo que se ve: si el filtro "Cerradas" está
-        // desactivado, los expedientes cerrados se excluyen.
+        // Se exporta lo que se ve: si el filtro "Finalizadas" está
+        // desactivado, los expedientes finalizados se excluyen.
         const showClosed =
             $("#toggleClosedTable")?.getAttribute("aria-pressed") === "true";
 

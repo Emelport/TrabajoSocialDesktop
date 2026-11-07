@@ -162,12 +162,6 @@
                         <h2>Tablero de trabajo</h2>
                         <p>Visualiza y organiza las solicitudes por estado.</p>
                     </div>
-                    <span class="view-toggle" role="group" aria-label="Vista del tablero">
-                        <button type="button" class="view-toggle__btn view-toggle__btn--active"
-                            id="btnKanbanView" aria-pressed="true">▦ Kanban</button>
-                        <button type="button" class="view-toggle__btn"
-                            id="btnTableView" aria-pressed="false">☰ Tabla</button>
-                    </span>
                 </div>
 
                 <div class="toolbar">
@@ -204,8 +198,8 @@
                     </select>
 
                     <button type="button" class="toggle-closed js-toggle-closed"
-                        id="toggleClosedBoard" title="Mostrar cerradas"
-                        aria-pressed="false">🗄 Cerradas</button>
+                        id="toggleClosedBoard" title="Mostrar finalizadas"
+                        aria-pressed="false">🗄 Finalizadas</button>
 
                     <button type="button" class="button button--secondary" id="clearFiltersBtn">
                         Limpiar filtros
@@ -282,43 +276,18 @@
                         <header class="kanban-column__header">
                             <div class="kanban-column__title">
                                 <span class="status-dot status-dot--closed"></span>
-                                <h3>Cerradas</h3>
+                                <h3>Finalizadas</h3>
                                 <span class="kanban-count" id="countClosed">0</span>
                             </div>
                         </header>
                         <div class="kanban-column__body" id="columnClosed">
-                            <div class="kanban-empty"><p>No hay solicitudes cerradas</p></div>
+                            <div class="kanban-empty"><p>No hay solicitudes finalizadas</p></div>
                         </div>
                     </section>
                 </div>
 
-                <div class="table-card table-card--flush" id="workspaceTable" hidden>
-                    <div class="table-scroll">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Folio</th>
-                                    <th>Alumno</th>
-                                    <th>Trámite</th>
-                                    <th>Prioridad</th>
-                                    <th>Estado</th>
-                                    <th>Responsable</th>
-                                    <th>Fecha límite</th>
-                                    <th aria-label="Acciones"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="workspaceTableBody"></tbody>
-                        </table>
-                    </div>
-
-                    <div class="table-pagination" id="workspacePagination" hidden></div>
-
-                    <div class="table-empty" id="workspaceEmpty" hidden>
-                        <p>No hay solicitudes que coincidan con los filtros.</p>
-                    </div>
-                </div>
-            </section>
-            </section><!-- fin vista tablero (cierre que faltaba) -->
+                </section>
+            </section><!-- fin vista tablero -->
 
             <!-- ==================== VISTA: SOLICITUDES ==================== -->
             <section class="view" id="view-solicitudes" hidden>
@@ -326,7 +295,7 @@
                     <div>
                         <span class="eyebrow">EXPEDIENTES</span>
                         <h1>Solicitudes registradas</h1>
-                        <p>Listado completo de casos. Selecciona uno para editar sus datos.</p>
+                        <p>Ordena por columna con un clic, cambia el estado directo en la tabla y edita cada caso.</p>
                     </div>
                     <button type="button" class="button button--primary js-new-request">
                         + Nueva solicitud
@@ -364,11 +333,12 @@
                         <option value="due">Fecha límite</option>
                         <option value="priority">Prioridad</option>
                         <option value="name">Alfabético (A-Z)</option>
+                        <option value="custom">Orden por columna</option>
                     </select>
 
                     <button type="button" class="toggle-closed js-toggle-closed"
-                        id="toggleClosedTable" title="Mostrar cerradas"
-                        aria-pressed="false">🗄 Cerradas</button>
+                        id="toggleClosedTable" title="Mostrar finalizadas"
+                        aria-pressed="false">🗄 Finalizadas</button>
 
                     <button type="button" class="button button--secondary" id="exportExcelBtn">
                         ⤓ Exportar Excel
@@ -385,13 +355,41 @@
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Folio</th>
-                                    <th>Alumno</th>
-                                    <th>Trámite</th>
-                                    <th>Prioridad</th>
-                                    <th>Estado</th>
-                                    <th>Responsable</th>
-                                    <th>Fecha límite</th>
+                                    <th data-sort="folio" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Folio
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
+                                    <th data-sort="studentName" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Alumno
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
+                                    <th data-sort="category" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Trámite
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
+                                    <th data-sort="priority" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Prioridad
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
+                                    <th data-sort="status" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Estado
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
+                                    <th data-sort="assignee" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Responsable
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
+                                    <th data-sort="dueDate" class="th-sortable" aria-sort="none">
+                                        <button type="button" class="th-sort">Fecha límite
+                                            <span class="th-sort__icon" aria-hidden="true">↕</span>
+                                        </button>
+                                    </th>
                                     <th aria-label="Acciones"></th>
                                 </tr>
                             </thead>

@@ -14,17 +14,149 @@ window.Kanban = (() => {
         pendiente: "#columnPending",
         proceso: "#columnProgress",
         espera: "#columnWaiting",
-        resuelto: "#columnResolved"
+        resuelto: "#columnResolved",
+        cerrada: "#columnClosed"
     };
 
     const counters = {
         pendiente: "#countPending",
         proceso: "#countProgress",
         espera: "#countWaiting",
-        resuelto: "#countResolved"
+        resuelto: "#countResolved",
+        cerrada: "#countClosed"
+    };
+
+    // Etiquetas para los mensajes vacíos de cada columna.
+    const columnLabels = {
+        pendiente: "pendientes",
+        proceso: "en proceso",
+        espera: "en espera",
+        resuelto: "resueltas",
+        cerrada: "finalizadas"
     };
 
     let currentRequests = [];
+
+    /* Animación de cambio de estatus ---------------------------------
+     * La tarjeta DESAPARECE de su columna (fundido, encogimiento y
+     * desplazamiento hacia el destino) y después APARECE en la nueva
+     * con un "pop" de rebote, cruzando al asentarse el color del
+     * estatus anterior por el del nuevo. Ritmo pausado a propósito. */
+
+    const pastelColors = {
+        pendiente: "#fdf3dd",
+        proceso: "#e3f0fb",
+        espera: "#f1e9fc",
+        resuelto: "#e3f6ee",
+        cerrada: "#f8f1dc"
+    };
+
+    const FALLBACK_PASTEL = "#eef2f9";
+
+    // Duraciones de la coreografía, en milisegundos.
+    const EXIT_MS = 520;
+    const CLEANUP_MS = 2000;
+
+    // Orden de las columnas, para saber hacia dónde viaja la tarjeta.
+    const COLUMN_ORDER = [
+        "pendiente",
+        "proceso",
+        "espera",
+        "resuelto",
+        "cerrada"
+    ];
+
+    function travelDirection(fromStatus, toStatus) {
+        const from = COLUMN_ORDER.indexOf(fromStatus);
+        const to = COLUMN_ORDER.indexOf(toStatus);
+
+        if (from < 0 || to < 0 || from === to) return 0;
+
+        return to > from ? 1 : -1;
+    }
+
+    function findCard(id) {
+        const target = String(id);
+
+        return Array.from(
+            document.querySelectorAll(".request-card")
+        ).find(card => String(card.dataset.id) === target) || null;
+    }
+
+    /* Fase 1: la tarjeta se desvanece en su columna actual.
+     * `done` se ejecuta cuando el fundido de salida termina. */
+    function exitCard(id, fromStatus, toStatus, done) {
+        const card = findCard(id);
+
+        if (!card) {
+            done();
+            return;
+        }
+
+        card.style.setProperty(
+            "--exit-x",
+            `${travelDirection(fromStatus, toStatus) * 30}px`
+        );
+
+        card.classList.remove("request-card--moved");
+        card.classList.add("request-card--leaving");
+
+        // Si llegan más cambios mientras la tarjeta se va, todos
+        // se ejecutan juntos al terminar la salida.
+        card._exitCallbacks = (card._exitCallbacks || []).concat(done);
+
+        if (card._exitTimer) return;
+
+        card._exitTimer = window.setTimeout(() => {
+            const callbacks = card._exitCallbacks || [];
+
+            card._exitCallbacks = null;
+            card._exitTimer = null;
+
+            card.classList.remove("request-card--leaving");
+            card.style.removeProperty("--exit-x");
+
+            callbacks.forEach(callback => callback());
+        }, EXIT_MS);
+    }
+
+    /* Fase 2: la tarjeta aparece con "pop" en la nueva columna y
+     * cruza el color del estatus viejo por el del nuevo. */
+    function playStatusChange(id, fromStatus, toStatus) {
+        const card = findCard(id);
+
+        if (!card) return;
+
+        card.style.setProperty(
+            "--flash-from",
+            pastelColors[fromStatus] || FALLBACK_PASTEL
+        );
+        card.style.setProperty(
+            "--flash-to",
+            pastelColors[toStatus] || FALLBACK_PASTEL
+        );
+        card.style.setProperty(
+            "--enter-x",
+            `${travelDirection(fromStatus, toStatus) * -24}px`
+        );
+
+        // Se reinicia la animación por si la tarjeta ya la estaba jugando.
+        card.classList.remove("request-card--moved");
+        void card.offsetWidth;
+        card.classList.add("request-card--moved");
+
+        if (card._flashTimer) {
+            window.clearTimeout(card._flashTimer);
+        }
+
+        card._flashTimer = window.setTimeout(() => {
+            card.classList.remove("request-card--moved");
+            card.style.removeProperty("--flash-from");
+            card.style.removeProperty("--flash-to");
+            card.style.removeProperty("--enter-x");
+            card._flashTimer = null;
+        }, CLEANUP_MS);
+    }
 
     function createCard(request) {
         const card = document.createElement("article");
@@ -40,6 +172,11 @@ window.Kanban = (() => {
         );
 
         const overdue = isOverdue(request.dueDate, request.status);
+
+        // Etiqueta visible cuando el expediente ya quedó finalizado.
+        const doneFlag = request.closed
+            ? `<span class="request-card__done">✓ Finalizada</span>`
+            : "";
 
         // Solo se muestra la fecha cuando el caso ya venció.
         // El detalle completo (descripción, responsable y fechas)
@@ -80,6 +217,8 @@ window.Kanban = (() => {
             <span class="request-card__category">
                 ${escapeHTML(window.Tipos.nameOf(request.category))}
             </span>
+
+            ${doneFlag}
 
             ${dueDate}
         `;
@@ -129,11 +268,16 @@ window.Kanban = (() => {
             pendiente: [],
             proceso: [],
             espera: [],
-            resuelto: []
+            resuelto: [],
+            cerrada: []
         };
 
+        // Los expedientes finalizados ya no se mezclan con los del
+        // flujo: van a su propia columna "Finalizadas".
         requests.forEach(request => {
-            if (grouped[request.status]) {
+            if (request.closed) {
+                grouped.cerrada.push(request);
+            } else if (grouped[request.status]) {
                 grouped[request.status].push(request);
             }
         });
@@ -153,7 +297,8 @@ window.Kanban = (() => {
                 empty.className = "kanban-empty";
 
                 const paragraph = document.createElement("p");
-                paragraph.textContent = `No hay solicitudes ${statuses[status].toLowerCase()}s`;
+                paragraph.textContent =
+                    `No hay solicitudes ${columnLabels[status]}`;
 
                 empty.appendChild(paragraph);
                 container.appendChild(empty);
@@ -197,27 +342,24 @@ window.Kanban = (() => {
                 const id = event.dataTransfer.getData("text/plain");
                 const status = column.dataset.status;
 
-                if (!id || !statuses[status]) return;
+                if (!id || (!statuses[status] && status !== "cerrada")) return;
 
                 const request = window.Solicitudes.getById(id);
 
-                if (!request || request.status === status) return;
+                if (!request) return;
 
-                const updated = window.Solicitudes.changeStatus(id, status);
-
-                if (!updated) {
-                    window.AppUtils.toast(
-                        "No se pudo cambiar el estado.",
-                        "error"
-                    );
+                // Soltar en "Finalizadas" cierra el expediente; el resto
+                // se delega en App para que corra la coreografía completa
+                // (salida con fundido + entrada con pop).
+                if (status === "cerrada") {
+                    if (request.closed) return;
+                    window.App.closeRequest(id);
                     return;
                 }
 
-                window.AppUtils.toast(
-                    `Solicitud movida a ${statuses[status].toLowerCase()}.`
-                );
+                if (!request.closed && request.status === status) return;
 
-                window.App.refresh();
+                window.App.changeRequestStatus(id, status);
             });
         });
     }
@@ -229,6 +371,8 @@ window.Kanban = (() => {
     return {
         render,
         initDragAndDrop,
-        getCurrentRequests
+        getCurrentRequests,
+        exitCard,
+        playStatusChange
     };
 })();
