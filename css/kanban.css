@@ -2,7 +2,7 @@
 
 .kanban-board {
     display: grid;
-    grid-template-columns: repeat(4, minmax(230px, 1fr));
+    grid-template-columns: repeat(5, minmax(205px, 1fr));
     align-items: start;
     gap: 16px;
     padding-bottom: 8px;
@@ -12,8 +12,8 @@
 }
 
 /* Con la columna de finalizadas visible */
-.kanban-board--five {
-    grid-template-columns: repeat(5, minmax(215px, 1fr));
+.kanban-board--six {
+    grid-template-columns: repeat(6, minmax(165px, 1fr));
 }
 
 .kanban-column {
@@ -73,6 +73,15 @@
     border-color: var(--status-pastel-strong);
 }
 
+.kanban-column[data-status="culiacan"] {
+    --status-accent: var(--color-culiacan);
+    --status-pastel: #e0f2f1;
+    --status-pastel-strong: #b9e3df;
+    --status-pastel-text: #0b5f59;
+    background: var(--status-pastel);
+    border-color: var(--status-pastel-strong);
+}
+
 .kanban-column[data-status="resuelto"] {
     --status-accent: var(--color-resolved);
     --status-pastel: #e3f6ee;
@@ -125,6 +134,10 @@
 
 .status-dot--waiting {
     background: var(--color-waiting);
+}
+
+.status-dot--culiacan {
+    background: var(--color-culiacan);
 }
 
 .status-dot--resolved {
@@ -223,6 +236,7 @@
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.4px;
+    white-space: nowrap;
 }
 
 .request-card__student {
@@ -233,8 +247,9 @@
     font-size: 13px;
     font-weight: 800;
     overflow-wrap: anywhere;
+    line-height: 1.25;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
+    -webkit-line-clamp: 2;
 }
 
 .request-card__due {
@@ -261,6 +276,159 @@
 .request-card__due--overdue {
     color: var(--color-danger);
     font-weight: 800;
+}
+
+.request-card__due--today {
+    color: #b45309;
+    font-weight: 800;
+}
+
+.request-card__due--soon {
+    color: #8a5a00;
+}
+
+.request-card__due--closed {
+    color: #8a7a4a;
+}
+
+/* Datos operativos de la tarjeta */
+
+.request-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+}
+
+.request-card__meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 6px;
+    color: #67748a;
+    background: #f5f7fb;
+    border-radius: 5px;
+    font-size: 9.5px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.request-card__meta .request-card__due {
+    margin-top: 0;
+}
+
+.request-card__assignee--empty {
+    color: #98a2b3;
+    font-style: italic;
+}
+
+.request-card__days--stale {
+    color: #9a6a10;
+    background: #fdf3dd;
+    font-weight: 800;
+}
+
+.request-card__docs--complete {
+    color: #147954;
+    background: #e3f6ee;
+    font-weight: 800;
+}
+
+.request-card__docs--pending {
+    color: #9a6a10;
+    background: #fdf3dd;
+    font-weight: 800;
+}
+
+/* Chips de situación: espera, seguimiento, aprobación y vencimiento */
+
+.request-card__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.request-card__chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 3px 7px;
+    border-radius: 20px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow-wrap: anywhere;
+}
+
+.request-card__chip--wait {
+    color: #6b46a8;
+    background: #f1e9fc;
+}
+
+.request-card__chip--followup {
+    color: #14548f;
+    background: #e3f0fb;
+}
+
+.request-card__chip--approval {
+    color: #0b5f59;
+    background: #e0f2f1;
+}
+
+.request-card__chip--overdue {
+    color: #c52b24;
+    background: #fff0ee;
+}
+
+/* Colores por estado de aprobación de Culiacán */
+
+.approval-chip--pendiente {
+    color: #9a5b06;
+    background: #fdf3dd;
+}
+
+.approval-chip--enviada {
+    color: #0b5f59;
+    background: #e0f2f1;
+}
+
+.approval-chip--aprobada {
+    color: #147954;
+    background: #e3f6ee;
+}
+
+.approval-chip--rechazada {
+    color: #c52b24;
+    background: #fff0ee;
+}
+
+/* Selector "Mover a..." accesible con teclado y táctil */
+
+.request-card__move {
+    width: 100%;
+    margin-top: 9px;
+    padding: 6px;
+    color: #526078;
+    background: #f8fafd;
+    border: 1px solid #dde4ef;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color var(--transition), color var(--transition),
+        background var(--transition);
+}
+
+.request-card__move:hover,
+.request-card__move:focus-visible {
+    color: var(--color-primary);
+    background: #ffffff;
+    border-color: var(--color-primary);
+    outline: none;
 }
 
 /* Etiqueta de estatus "Finalizada" en las tarjetas cerradas */
@@ -469,24 +637,26 @@
 
 @media (max-width: 1100px) {
     .kanban-board {
-        grid-template-columns: repeat(4, 245px);
+        grid-template-columns: repeat(5, 235px);
     }
 
-    .kanban-board--five {
-        grid-template-columns: repeat(5, 230px);
+    .kanban-board--six {
+        grid-template-columns: repeat(6, 220px);
     }
 }
 
 @media (max-width: 600px) {
     .kanban-board {
-        grid-template-columns: repeat(4, minmax(235px, 1fr));
+        grid-template-columns: repeat(5, minmax(245px, 1fr));
+        scroll-snap-type: x proximity;
     }
 
-    .kanban-board--five {
-        grid-template-columns: repeat(5, minmax(225px, 1fr));
+    .kanban-board--six {
+        grid-template-columns: repeat(6, minmax(235px, 1fr));
     }
 
     .kanban-column {
         padding: 10px;
+        scroll-snap-align: start;
     }
 }

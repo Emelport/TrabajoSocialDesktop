@@ -22,7 +22,10 @@ window.Tipos = (() => {
         cartas: {
             description: "Cartas, constancias y oficios escolares",
             requiresDocuments: false,
-            documents: []
+            documents: [],
+            requiresApproval: false,
+            approvalArea: "",
+            slaDays: 2
         },
         correcciones: {
             description: "Corrección de datos personales del alumno",
@@ -30,7 +33,10 @@ window.Tipos = (() => {
             documents: [
                 "Acta de nacimiento original",
                 "Identificación oficial del alumno"
-            ]
+            ],
+            requiresApproval: true,
+            approvalArea: "culiacan",
+            slaDays: 5
         },
         desfase: {
             description: "Revisión de desfase académico",
@@ -38,12 +44,18 @@ window.Tipos = (() => {
             documents: [
                 "Kardex impreso",
                 "Comprobante de inscripción"
-            ]
+            ],
+            requiresApproval: true,
+            approvalArea: "culiacan",
+            slaDays: 5
         },
         recibos: {
             description: "Recibos, pagos y comprobantes",
             requiresDocuments: false,
-            documents: []
+            documents: [],
+            requiresApproval: false,
+            approvalArea: "",
+            slaDays: 1
         },
         especial: {
             description: "Casos que requieren revisión especial",
@@ -51,12 +63,18 @@ window.Tipos = (() => {
             documents: [
                 "Documentación del caso",
                 "Informe del área solicitante"
-            ]
+            ],
+            requiresApproval: true,
+            approvalArea: "culiacan",
+            slaDays: 3
         },
         otro: {
             description: "Otros trámites no clasificados",
             requiresDocuments: false,
-            documents: []
+            documents: [],
+            requiresApproval: false,
+            approvalArea: "",
+            slaDays: 3
         }
     };
 
@@ -93,6 +111,12 @@ window.Tipos = (() => {
                 DEFAULT_META[key]?.requiresDocuments
             ),
             documents: [...(DEFAULT_META[key]?.documents ?? [])],
+            requiresApproval: Boolean(
+                DEFAULT_META[key]?.requiresApproval
+            ),
+            approvalArea: DEFAULT_META[key]?.approvalArea ?? "",
+            slaDays: Number(DEFAULT_META[key]?.slaDays ?? 3),
+            active: true,
             createdAt
         }));
     }
@@ -117,7 +141,22 @@ window.Tipos = (() => {
                             requiresDocuments: Boolean(
                                 item.requiresDocuments
                             ),
-                            documents: normalizeDocs(item.documents)
+                            documents: normalizeDocs(item.documents),
+                            requiresApproval: Boolean(
+                                item.requiresApproval ??
+                                DEFAULT_META[item.key]?.requiresApproval
+                            ),
+                            approvalArea: String(
+                                item.approvalArea ??
+                                DEFAULT_META[item.key]?.approvalArea ??
+                                ""
+                            ),
+                            slaDays: Number(
+                                item.slaDays ??
+                                DEFAULT_META[item.key]?.slaDays ??
+                                3
+                            ),
+                            active: item.active !== false
                         }));
                 }
             }
@@ -158,6 +197,14 @@ window.Tipos = (() => {
         return [...tipos];
     }
 
+    function getActive() {
+        return tipos.filter(tipo => tipo.active !== false);
+    }
+
+    function get(key) {
+        return tipos.find(tipo => tipo.key === key) || null;
+    }
+
     function getMap() {
         return Object.fromEntries(
             tipos.map(tipo => [tipo.key, tipo.name])
@@ -174,7 +221,7 @@ window.Tipos = (() => {
     }
 
     function getDefaultKey() {
-        return tipos[0]?.key || "";
+        return getActive()[0]?.key || tipos[0]?.key || "";
     }
 
     /* Lista de documentos que el alumno debe entregar para un tipo. */
@@ -242,13 +289,23 @@ window.Tipos = (() => {
 
     function buildFields(data) {
         const requiresDocuments = Boolean(data.requiresDocuments);
+        const requiresApproval = Boolean(data.requiresApproval);
+        const slaDays = Number(data.slaDays);
 
         return {
             description: String(data.description ?? "").trim(),
             requiresDocuments,
             documents: requiresDocuments
                 ? normalizeDocs(data.documents)
-                : []
+                : [],
+            requiresApproval,
+            approvalArea: requiresApproval
+                ? String(data.approvalArea ?? "culiacan")
+                : "",
+            slaDays: Number.isFinite(slaDays) && slaDays > 0
+                ? Math.round(slaDays)
+                : 3,
+            active: data.active !== false
         };
     }
 
@@ -346,8 +403,9 @@ window.Tipos = (() => {
         }
     }
 
-    function syncSelects() {
+    function syncSelects(currentKey = "") {
         const all = getAll();
+        const active = getActive();
 
         const filters = [
             $("#filterCategory"),
@@ -359,7 +417,17 @@ window.Tipos = (() => {
         const modalSelect = $("#requestCategory");
 
         if (modalSelect) {
-            fillOptions(modalSelect, all, false);
+            const key = currentKey || modalSelect.value;
+            const currentTipo = get(key);
+            const modalTypes = currentTipo && currentTipo.active === false
+                ? [...active, currentTipo]
+                : active;
+
+            fillOptions(modalSelect, modalTypes, false);
+
+            if (key && modalTypes.some(tipo => tipo.key === key)) {
+                modalSelect.value = key;
+            }
         }
     }
 
@@ -408,13 +476,24 @@ window.Tipos = (() => {
 
             const row = document.createElement("tr");
 
+            const approvalChip = tipo.requiresApproval
+                ? `<span class="docs-chip docs-chip--yes">Culiacán</span>`
+                : `<span class="docs-chip docs-chip--no">No requiere</span>`;
+
+            const activeChip = tipo.active === false
+                ? `<span class="docs-chip docs-chip--no">Inactivo</span>`
+                : "";
+
             row.innerHTML = `
                 <td>
                     <strong>${escapeHTML(tipo.name)}</strong>
+                    ${activeChip}
                     <span class="data-table__sub">${escapeHTML(tipo.key)}</span>
                 </td>
                 <td>${escapeHTML(tipo.description || "Sin descripción")}</td>
                 <td>${docsCell(tipo)}</td>
+                <td>${approvalChip}</td>
+                <td>${Number(tipo.slaDays) || 3} día(s)</td>
                 <td>${used}</td>
                 <td>
                     <div class="data-table__actions">
@@ -522,6 +601,10 @@ window.Tipos = (() => {
         $("#tipoName").value = tipo?.name || "";
         $("#tipoDescription").value = tipo?.description || "";
         $("#tipoRequiresDocs").checked = Boolean(tipo?.requiresDocuments);
+        $("#tipoRequiresApproval").checked = Boolean(tipo?.requiresApproval);
+        $("#tipoApprovalArea").value = tipo?.approvalArea || "culiacan";
+        $("#tipoSlaDays").value = Number(tipo?.slaDays) || 3;
+        $("#tipoActive").checked = tipo ? tipo.active !== false : true;
 
         draftDocs = tipo ? [...tipo.documents] : [];
 
@@ -562,7 +645,11 @@ window.Tipos = (() => {
             name: $("#tipoName").value,
             description: $("#tipoDescription").value,
             requiresDocuments: $("#tipoRequiresDocs").checked,
-            documents: [...draftDocs]
+            documents: [...draftDocs],
+            requiresApproval: $("#tipoRequiresApproval").checked,
+            approvalArea: $("#tipoApprovalArea").value,
+            slaDays: Number($("#tipoSlaDays").value) || 3,
+            active: $("#tipoActive").checked
         };
 
         const result = key
@@ -645,6 +732,11 @@ window.Tipos = (() => {
             }
         });
 
+        $("#tipoRequiresApproval")?.addEventListener("change", () => {
+            const area = $("#tipoApprovalArea");
+            if (area) area.disabled = !$("#tipoRequiresApproval").checked;
+        });
+
         $("#addTipoDocBtn")?.addEventListener("click", addDraftDoc);
 
         $("#tipoDocInput")?.addEventListener("keydown", event => {
@@ -659,6 +751,8 @@ window.Tipos = (() => {
 
     return {
         getAll,
+        getActive,
+        get,
         getMap,
         nameOf,
         has,

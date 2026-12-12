@@ -7,13 +7,20 @@ window.Kanban = (() => {
         statuses,
         escapeHTML,
         formatDate,
-        isOverdue
+        isOverdue,
+        dueState,
+        daysBetween,
+        todayString,
+        documentsProgress,
+        waitReasonLabel,
+        approvalLabel
     } = window.AppUtils;
 
     const columns = {
         pendiente: "#columnPending",
         proceso: "#columnProgress",
         espera: "#columnWaiting",
+        culiacan: "#columnCuliacan",
         resuelto: "#columnResolved",
         cerrada: "#columnClosed"
     };
@@ -22,46 +29,44 @@ window.Kanban = (() => {
         pendiente: "#countPending",
         proceso: "#countProgress",
         espera: "#countWaiting",
+        culiacan: "#countCuliacan",
         resuelto: "#countResolved",
         cerrada: "#countClosed"
     };
 
-    // Etiquetas para los mensajes vacíos de cada columna.
     const columnLabels = {
         pendiente: "pendientes",
         proceso: "en proceso",
         espera: "en espera",
-        resuelto: "resueltas",
+        culiacan: "en Culiacán",
+        resuelto: "listas para entregar",
         cerrada: "finalizadas"
     };
 
     let currentRequests = [];
 
     /* Animación de cambio de estatus ---------------------------------
-     * La tarjeta DESAPARECE de su columna (fundido, encogimiento y
-     * desplazamiento hacia el destino) y después APARECE en la nueva
-     * con un "pop" de rebote, cruzando al asentarse el color del
-     * estatus anterior por el del nuevo. Ritmo pausado a propósito. */
-
+     * La tarjeta DESAPARECE de su columna y después APARECE en la nueva
+     * con un "pop" de rebote. */
     const pastelColors = {
         pendiente: "#fdf3dd",
         proceso: "#e3f0fb",
         espera: "#f1e9fc",
+        culiacan: "#e0f2f1",
         resuelto: "#e3f6ee",
         cerrada: "#f8f1dc"
     };
 
     const FALLBACK_PASTEL = "#eef2f9";
 
-    // Duraciones de la coreografía, en milisegundos.
     const EXIT_MS = 520;
     const CLEANUP_MS = 2000;
 
-    // Orden de las columnas, para saber hacia dónde viaja la tarjeta.
     const COLUMN_ORDER = [
         "pendiente",
         "proceso",
         "espera",
+        "culiacan",
         "resuelto",
         "cerrada"
     ];
@@ -83,8 +88,6 @@ window.Kanban = (() => {
         ).find(card => String(card.dataset.id) === target) || null;
     }
 
-    /* Fase 1: la tarjeta se desvanece en su columna actual.
-     * `done` se ejecuta cuando el fundido de salida termina. */
     function exitCard(id, fromStatus, toStatus, done) {
         const card = findCard(id);
 
@@ -101,8 +104,6 @@ window.Kanban = (() => {
         card.classList.remove("request-card--moved");
         card.classList.add("request-card--leaving");
 
-        // Si llegan más cambios mientras la tarjeta se va, todos
-        // se ejecutan juntos al terminar la salida.
         card._exitCallbacks = (card._exitCallbacks || []).concat(done);
 
         if (card._exitTimer) return;
@@ -120,8 +121,6 @@ window.Kanban = (() => {
         }, EXIT_MS);
     }
 
-    /* Fase 2: la tarjeta aparece con "pop" en la nueva columna y
-     * cruza el color del estatus viejo por el del nuevo. */
     function playStatusChange(id, fromStatus, toStatus) {
         const card = findCard(id);
 
@@ -140,7 +139,6 @@ window.Kanban = (() => {
             `${travelDirection(fromStatus, toStatus) * -24}px`
         );
 
-        // Se reinicia la animación por si la tarjeta ya la estaba jugando.
         card.classList.remove("request-card--moved");
         void card.offsetWidth;
         card.classList.add("request-card--moved");
@@ -158,8 +156,52 @@ window.Kanban = (() => {
         }, CLEANUP_MS);
     }
 
+    function buildMoveSelect(request) {
+        const select = document.createElement("select");
+        select.className = "request-card__move";
+        select.setAttribute(
+            "aria-label",
+            `Mover la solicitud ${request.folio} a otra etapa`
+        );
+
+        const options = Object.entries(statuses)
+            .map(([key, label]) => ({ value: key, label }));
+
+        options.push({ value: "cerrada", label: "Finalizada" });
+
+        options.forEach(option => {
+            const element = document.createElement("option");
+            element.value = option.value;
+            element.textContent = option.label;
+            select.appendChild(element);
+        });
+
+        select.value = request.closed ? "cerrada" : request.status;
+
+        select.addEventListener("click", event => event.stopPropagation());
+        select.addEventListener("mousedown", event => event.stopPropagation());
+        select.addEventListener("change", event => {
+            event.stopPropagation();
+            window.App.changeRequestStatus(request.id, select.value);
+        });
+
+        return select;
+    }
+
     function createCard(request) {
         const card = document.createElement("article");
+        const progress = documentsProgress(request.documents);
+        const overdue = isOverdue(request.dueDate, request.closed);
+        const due = dueState(request.dueDate, request.closed);
+        const daysInStage = Math.max(
+            0,
+            daysBetween(
+                request.stageEnteredAt ||
+                request.updatedAt ||
+                request.createdAt,
+                todayString()
+            )
+        );
 
         card.className = "request-card";
         card.dataset.id = request.id;
@@ -171,19 +213,67 @@ window.Kanban = (() => {
             `Editar solicitud ${request.folio}, ${request.studentName}`
         );
 
-        const overdue = isOverdue(request.dueDate, request.status);
-
-        // Etiqueta visible cuando el expediente ya quedó finalizado.
         const doneFlag = request.closed
             ? `<span class="request-card__done">✓ Finalizada</span>`
             : "";
 
-        // Solo se muestra la fecha cuando el caso ya venció.
-        // El detalle completo (descripción, responsable y fechas)
-        // queda en el tooltip y en el modal de edición.
-        const dueDate = overdue
-            ? `<span class="request-card__due request-card__due--overdue">
-                    ⚠ Vencida: ${escapeHTML(formatDate(request.dueDate))}
+        const dueDate = request.dueDate
+            ? `<span class="request-card__meta-item request-card__due request-card__due--${due}">
+                    📅 ${escapeHTML(formatDate(request.dueDate))}
+               </span>`
+            : "";
+
+        const docsChip = progress.total > 0
+            ? `<span class="request-card__meta-item request-card__docs ${progress.complete ? "request-card__docs--complete" : "request-card__docs--pending"}">
+                    📄 ${progress.received}/${progress.total} docs
+               </span>`
+            : "";
+
+        const assigneeChip = request.assignee
+            ? `<span class="request-card__meta-item request-card__assignee">
+                    👤 ${escapeHTML(request.assignee)}
+               </span>`
+            : `<span class="request-card__meta-item request-card__assignee request-card__assignee--empty">
+                    Sin responsable
+               </span>`;
+
+        const daysChip = `<span class="request-card__meta-item request-card__days ${daysInStage > 5 ? "request-card__days--stale" : ""}">
+                ⏱ ${daysInStage} d en etapa
+           </span>`;
+
+        const waitChip = (
+            request.status === "espera" ||
+            request.status === "culiacan"
+        ) && request.waitReason
+            ? `<span class="request-card__chip request-card__chip--wait">
+                    ${escapeHTML(waitReasonLabel(request.waitReason))}
+               </span>`
+            : "";
+
+        const followUpChip = request.followUpDate &&
+            (request.status === "espera" || request.status === "culiacan")
+            ? `<span class="request-card__chip request-card__chip--followup">
+                    Seguimiento: ${escapeHTML(formatDate(request.followUpDate))}
+               </span>`
+            : "";
+
+        const approvalShortLabels = {
+            pendiente: "Pendiente",
+            enviada: "Enviada",
+            aprobada: "Aprobada",
+            rechazada: "Rechazada"
+        };
+
+        const approvalChip = request.approval?.required &&
+            request.approval.status !== "no_requiere"
+            ? `<span class="request-card__chip request-card__chip--approval approval-chip--${escapeHTML(request.approval.status)}">
+                    Culiacán: ${escapeHTML(approvalShortLabels[request.approval.status] || approvalLabel(request.approval.status))}
+               </span>`
+            : "";
+
+        const overdueFlag = overdue
+            ? `<span class="request-card__chip request-card__chip--overdue">
+                    ⚠ Vencida
                </span>`
             : "";
 
@@ -191,9 +281,21 @@ window.Kanban = (() => {
             request.description,
             request.assignee
                 ? `Responsable: ${request.assignee}`
+                : "Sin responsable",
+            request.backupAssignee
+                ? `Suplente: ${request.backupAssignee}`
                 : "",
             request.dueDate
                 ? `Fecha límite: ${formatDate(request.dueDate)}`
+                : "",
+            request.waitReason
+                ? `Espera: ${waitReasonLabel(request.waitReason)}`
+                : "",
+            request.followUpDate
+                ? `Próximo seguimiento: ${formatDate(request.followUpDate)}`
+                : "",
+            request.approval?.required
+                ? `Aprobación: ${approvalLabel(request.approval.status)}`
                 : "",
             request.createdAt
                 ? `Creada: ${formatDate(String(request.createdAt).slice(0, 10))}`
@@ -220,10 +322,41 @@ window.Kanban = (() => {
 
             ${doneFlag}
 
-            ${dueDate}
+            <div class="request-card__meta">
+                ${assigneeChip}
+                ${dueDate}
+                ${docsChip}
+                ${daysChip}
+            </div>
+
+            ${(waitChip || followUpChip || approvalChip || overdueFlag)
+                ? `<div class="request-card__chips">
+                        ${overdueFlag}
+                        ${waitChip}
+                        ${followUpChip}
+                        ${approvalChip}
+                   </div>`
+                : ""}
+
+            ${buildMoveSelect(request).outerHTML}
         `;
 
-        card.addEventListener("click", () => {
+        const moveSelect = card.querySelector(".request-card__move");
+
+        if (moveSelect) {
+            // El valor se asigna después de insertar el HTML: al serializar
+            // el selector se pierde la opción marcada.
+            moveSelect.value = request.closed ? "cerrada" : request.status;
+            moveSelect.addEventListener("click", event => event.stopPropagation());
+            moveSelect.addEventListener("mousedown", event => event.stopPropagation());
+            moveSelect.addEventListener("change", event => {
+                event.stopPropagation();
+                window.App.changeRequestStatus(request.id, moveSelect.value);
+            });
+        }
+
+        card.addEventListener("click", event => {
+            if (event.target.closest("select")) return;
             window.App.openEditModal(request.id);
         });
 
@@ -240,6 +373,11 @@ window.Kanban = (() => {
         card.draggable = true;
 
         card.addEventListener("dragstart", event => {
+            if (event.target.closest("select")) {
+                event.preventDefault();
+                return;
+            }
+
             event.dataTransfer.setData("text/plain", request.id);
             event.dataTransfer.effectAllowed = "move";
             card.classList.add("dragging");
@@ -268,12 +406,11 @@ window.Kanban = (() => {
             pendiente: [],
             proceso: [],
             espera: [],
+            culiacan: [],
             resuelto: [],
             cerrada: []
         };
 
-        // Los expedientes finalizados ya no se mezclan con los del
-        // flujo: van a su propia columna "Finalizadas".
         requests.forEach(request => {
             if (request.closed) {
                 grouped.cerrada.push(request);
@@ -348,9 +485,6 @@ window.Kanban = (() => {
 
                 if (!request) return;
 
-                // Soltar en "Finalizadas" cierra el expediente; el resto
-                // se delega en App para que corra la coreografía completa
-                // (salida con fundido + entrada con pop).
                 if (status === "cerrada") {
                     if (request.closed) return;
                     window.App.closeRequest(id);

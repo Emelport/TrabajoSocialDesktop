@@ -1,18 +1,24 @@
 "use strict";
 
 window.App = (() => {
-    const { $ } = window.AppUtils;
+    const {
+        $,
+        statuses,
+        priorities,
+        waitReasons,
+        approvalStatuses,
+        deliveryStatuses,
+        formatDate,
+        formatDateTime,
+        todayString,
+        addDays,
+        escapeHTML,
+        getCurrentUser
+    } = window.AppUtils;
 
-    // Se registra en la consola (F12) y en el pie del menú lateral
-    // para verificar qué versión de los archivos está cargando el
-    // navegador.
-    const APP_BUILD = "2026-10-31.5";
+    const APP_BUILD = "2026-12-12.1";
 
-    /* ---------------- Utilidades defensivas ----------------
-     * Si el navegador carga archivos desactualizados (caché) y
-     * falta un elemento del HTML, la aplicación avisa en consola
-     * pero NUNCA se rompe: el resto sigue funcionando.
-     */
+    /* ---------------- Utilidades defensivas ---------------- */
 
     function on(selector, event, handler) {
         const element = $(selector);
@@ -29,6 +35,20 @@ window.App = (() => {
 
     function value(selector, fallback = "") {
         return $(selector)?.value ?? fallback;
+    }
+
+    function checked(selector, fallback = false) {
+        return $(selector)?.checked ?? fallback;
+    }
+
+    function setValue(selector, nextValue) {
+        const element = $(selector);
+        if (element) element.value = nextValue;
+    }
+
+    function setChecked(selector, nextValue) {
+        const element = $(selector);
+        if (element) element.checked = Boolean(nextValue);
     }
 
     function setText(selector, text) {
@@ -57,68 +77,418 @@ window.App = (() => {
         }
     }
 
+    function debounce(fn, delay = 250) {
+        let timer;
+
+        return (...args) => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => fn(...args), delay);
+        };
+    }
+
     let defaultStatus = "pendiente";
+
+    /* ---------------- Formulario ---------------- */
+
+    function getDocumentsFromForm() {
+        return Array.from(
+            document.querySelectorAll("#requestDocsChecklist input[type=checkbox]")
+        ).map(input => ({
+            name: input.dataset.docName || "",
+            required: true,
+            received: input.checked,
+            receivedAt: input.checked
+                ? (input.dataset.receivedAt || todayString())
+                : "",
+            note: ""
+        })).filter(doc => doc.name);
+    }
 
     function getFormData() {
         return {
             studentName: value("#studentName"),
             studentEnrollment: value("#studentEnrollment"),
+            semester: value("#studentSemester"),
+            group: value("#studentGroup"),
+            contactPhone: value("#contactPhone"),
+            contactEmail: value("#contactEmail"),
             category: value("#requestCategory"),
             description: value("#requestDescription"),
             assignee: value("#requestAssignee"),
+            backupAssignee: value("#requestBackupAssignee"),
             priority: value("#requestPriority"),
             dueDate: value("#requestDueDate"),
             status: value("#requestStatus"),
-            notes: value("#requestNotes")
+            waitReason: value("#requestWaitReason"),
+            followUpDate: value("#requestFollowUpDate"),
+            currentArea: value("#requestArea"),
+            receivedBy: value("#requestReceivedBy"),
+            channel: value("#requestChannel"),
+            notes: value("#requestNotes"),
+            documents: getDocumentsFromForm(),
+            approval: {
+                required: checked("#requestApprovalRequired"),
+                status: value("#requestApprovalStatus"),
+                sentAt: value("#requestApprovalSentAt"),
+                respondedAt: value("#requestApprovalRespondedAt"),
+                reference: value("#requestApprovalReference"),
+                notes: value("#requestApprovalNotes")
+            },
+            delivery: {
+                status: value("#requestDeliveryStatus"),
+                readyAt: "",
+                deliveredAt: value("#requestDeliveredAt"),
+                deliveredTo: value("#requestDeliveredTo"),
+                deliveredBy: value("#requestDeliveredBy"),
+                notes: value("#requestDeliveryNotes")
+            },
+            closeReason: value("#requestCloseReason"),
+            newComment: value("#requestNewComment")
         };
     }
 
-    /* Muestra bajo el selector de tipo la lista de documentos que
-     * el alumno debe entregar cuando ese trámite los requiere. */
-    function updateDocsHint() {
+    function renderDocsChecklist(documents) {
+        const container = $("#requestDocsChecklist");
+        const section = $("#requestDocsSection");
+
+        if (!container) return;
+
+        container.replaceChildren();
+
+        const list = Array.isArray(documents) ? documents : [];
+
+        if (section) {
+            section.hidden = list.length === 0;
+        }
+
+        list.forEach((doc, index) => {
+            const label = document.createElement("label");
+            label.className = "docs-check";
+
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = Boolean(doc.received);
+            input.dataset.docName = doc.name;
+            input.dataset.receivedAt = doc.receivedAt || "";
+            input.id = `requestDoc-${index}`;
+
+            const text = document.createElement("span");
+            text.className = "docs-check__name";
+            text.textContent = doc.name;
+
+            const status = document.createElement("span");
+            status.className = "docs-check__status";
+            status.textContent = doc.received
+                ? `Recibido ${doc.receivedAt ? formatDate(doc.receivedAt) : ""}`.trim()
+                : "Pendiente";
+
+            input.addEventListener("change", () => {
+                if (input.checked) {
+                    if (!input.dataset.receivedAt) {
+                        input.dataset.receivedAt = todayString();
+                    }
+
+                    status.textContent = `Recibido ${formatDate(input.dataset.receivedAt)}`;
+                } else {
+                    input.dataset.receivedAt = "";
+                    status.textContent = "Pendiente";
+                }
+            });
+
+            label.append(input, text, status);
+            container.appendChild(label);
+        });
+    }
+
+    function toggleApprovalFields() {
+        const required = checked("#requestApprovalRequired");
+
+        ["#requestApprovalStatus", "#requestApprovalReference",
+            "#requestApprovalSentAt", "#requestApprovalRespondedAt",
+            "#requestApprovalNotes"].forEach(selector => {
+            const element = $(selector);
+            if (element) element.disabled = !required;
+        });
+
+        if (required && value("#requestApprovalStatus") === "no_requiere") {
+            setValue("#requestApprovalStatus", "pendiente");
+        }
+
+        if (!required) {
+            setValue("#requestApprovalStatus", "no_requiere");
+        }
+    }
+
+    function refreshTypeSections(request = null, options = {}) {
+        const type = window.Tipos.get(value("#requestCategory"));
+        const documents = request?.documents?.length
+            ? request.documents
+            : (type?.requiresDocuments
+                ? (type.documents || []).map(name => ({
+                    name,
+                    required: true,
+                    received: false,
+                    receivedAt: "",
+                    note: ""
+                }))
+                : []);
+
+        renderDocsChecklist(documents);
+
+        const requiredApproval = request?.id && !options.forceTypeApproval
+            ? Boolean(
+                request.approval?.required ||
+                request.status === "culiacan"
+            )
+            : Boolean(type?.requiresApproval);
+
+        setHidden("#approvalSection", !requiredApproval);
+        setChecked("#requestApprovalRequired", requiredApproval);
+        toggleApprovalFields();
+
+        if (requiredApproval) {
+            const current = value("#requestApprovalStatus", "pendiente");
+            setValue(
+                "#requestApprovalStatus",
+                current === "no_requiere" ? "pendiente" : current
+            );
+        }
+
         const hint = $("#requestDocsHint");
 
-        if (!hint) return;
+        if (hint) {
+            const parts = [];
 
-        const docs = window.Tipos.documentsOf(
-            $("#requestCategory")?.value
+            if (type?.requiresApproval) {
+                parts.push("Requiere aprobación de Culiacán");
+            }
+
+            if (type?.slaDays) {
+                parts.push(`SLA sugerido: ${type.slaDays} día(s)`);
+            }
+
+            if (documents.length > 0) {
+                parts.push(`${documents.length} documento(s) por verificar`);
+            }
+
+            if (parts.length > 0) {
+                hint.innerHTML = parts
+                    .map(part => `<span>${escapeHTML(part)}</span>`)
+                    .join(" · ");
+                hint.hidden = false;
+            } else {
+                hint.hidden = true;
+                hint.innerHTML = "";
+            }
+        }
+
+        if (!request?.id && type?.slaDays && !value("#requestDueDate")) {
+            setValue("#requestDueDate", addDays(todayString(), type.slaDays));
+        }
+    }
+
+    function applyStatusFormHints() {
+        const status = value("#requestStatus");
+
+        if (status === "espera") {
+            if (!value("#requestWaitReason")) {
+                setValue("#requestWaitReason", "otro");
+            }
+
+            if (!value("#requestFollowUpDate")) {
+                setValue("#requestFollowUpDate", addDays(todayString(), 1));
+            }
+        }
+
+        if (status === "culiacan") {
+            setValue("#requestWaitReason", "culiacan");
+            setValue("#requestArea", "culiacan");
+
+            if (!value("#requestFollowUpDate")) {
+                setValue("#requestFollowUpDate", addDays(todayString(), 3));
+            }
+
+            setChecked("#requestApprovalRequired", true);
+            setHidden("#approvalSection", false);
+            toggleApprovalFields();
+
+            if (
+                value("#requestApprovalStatus") === "no_requiere" ||
+                !value("#requestApprovalStatus")
+            ) {
+                setValue("#requestApprovalStatus", "enviada");
+            }
+
+            if (!value("#requestApprovalSentAt")) {
+                setValue("#requestApprovalSentAt", todayString());
+            }
+        }
+
+        if (status === "resuelto") {
+            if (value("#requestDeliveryStatus") === "pendiente") {
+                setValue("#requestDeliveryStatus", "lista");
+            }
+
+            setValue("#requestArea", "facultad");
+        }
+    }
+
+    function renderHistory(request) {
+        const container = $("#requestHistory");
+
+        if (!container) return;
+
+        container.replaceChildren();
+
+        if (!request?.id) {
+            const empty = document.createElement("p");
+            empty.className = "history-empty";
+            empty.textContent = "El historial se llenará al guardar la solicitud.";
+            container.appendChild(empty);
+            return;
+        }
+
+        const entries = [
+            ...(request.history || []).map(item => ({
+                ...item,
+                kind: "history"
+            })),
+            ...(request.comments || []).map(item => ({
+                at: item.at,
+                by: item.by,
+                action: "Comentario",
+                from: "",
+                to: "",
+                note: item.text,
+                kind: "comment"
+            }))
+        ].sort((a, b) =>
+            String(b.at ?? "").localeCompare(String(a.at ?? ""))
         );
 
-        if (docs.length > 0) {
-            hint.innerHTML =
-                `📄 Documentos requeridos: <strong>${window.AppUtils.escapeHTML(
-                    docs.join(" · ")
-                )}</strong>`;
-            hint.hidden = false;
-        } else {
-            hint.hidden = true;
-            hint.innerHTML = "";
+        if (entries.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "history-empty";
+            empty.textContent = "Sin movimientos registrados.";
+            container.appendChild(empty);
+            return;
         }
+
+        entries.slice(0, 40).forEach(entry => {
+            const item = document.createElement("div");
+            item.className = `history-item history-item--${entry.kind}`;
+
+            const meta = document.createElement("span");
+            meta.className = "history-item__meta";
+            meta.textContent = [
+                entry.at ? formatDateTime(entry.at) : "",
+                entry.by || ""
+            ].filter(Boolean).join(" · ");
+
+            const action = document.createElement("strong");
+            action.className = "history-item__action";
+            action.textContent = entry.action || "Movimiento";
+
+            const detail = document.createElement("span");
+            detail.className = "history-item__detail";
+
+            if (entry.from || entry.to) {
+                detail.textContent = [
+                    entry.from,
+                    entry.to
+                ].filter(Boolean).join(" → ");
+            } else if (entry.note) {
+                detail.textContent = entry.note;
+            }
+
+            item.append(meta, action, detail);
+
+            if (entry.from || entry.to) {
+                if (entry.note) {
+                    const note = document.createElement("span");
+                    note.className = "history-item__note";
+                    note.textContent = entry.note;
+                    item.appendChild(note);
+                }
+            }
+
+            container.appendChild(item);
+        });
     }
 
     function setFormData(request) {
         const hasRequest = Boolean(request?.id);
 
-        $("#requestId").value = request?.id || "";
-        $("#studentName").value = request?.studentName || "";
-        $("#studentEnrollment").value =
-            request?.studentEnrollment || "";
-        $("#requestCategory").value =
-            request?.category || window.Tipos.getDefaultKey();
-        $("#requestDescription").value =
-            request?.description || "";
-        $("#requestAssignee").value =
-            request?.assignee || "";
-        $("#requestPriority").value =
-            request?.priority || "normal";
-        $("#requestDueDate").value =
-            request?.dueDate || "";
-        $("#requestStatus").value =
-            request?.status || defaultStatus;
-        $("#requestNotes").value =
-            request?.notes || "";
+        setValue("#requestId", request?.id || "");
+        setValue("#studentName", request?.studentName || "");
+        setValue("#studentEnrollment", request?.studentEnrollment || "");
+        setValue("#studentSemester", request?.semester || "");
+        setValue("#studentGroup", request?.group || "");
+        setValue("#contactPhone", request?.contactPhone || "");
+        setValue("#contactEmail", request?.contactEmail || "");
 
-        updateDocsHint();
+        const category = request?.category || window.Tipos.getDefaultKey();
+
+        window.Tipos.syncSelects(category);
+        setValue("#requestCategory", category);
+        setValue("#requestDescription", request?.description || "");
+        setValue("#requestAssignee", request?.assignee || "");
+        setValue("#requestBackupAssignee", request?.backupAssignee || "");
+        setValue("#requestPriority", request?.priority || "normal");
+        setValue("#requestDueDate", request?.dueDate || "");
+        setValue(
+            "#requestStatus",
+            request?.status || defaultStatus
+        );
+        setValue("#requestWaitReason", request?.waitReason || "");
+        setValue("#requestFollowUpDate", request?.followUpDate || "");
+        setValue(
+            "#requestArea",
+            request?.currentArea ||
+            (request?.status === "culiacan" ? "culiacan" : "facultad")
+        );
+        setValue("#requestChannel", request?.channel || "ventanilla");
+        setValue("#requestReceivedBy", request?.receivedBy || "");
+        setValue("#requestNotes", request?.notes || "");
+        setValue(
+            "#requestApprovalStatus",
+            request?.approval?.status || "no_requiere"
+        );
+        setValue("#requestApprovalSentAt", request?.approval?.sentAt || "");
+        setValue(
+            "#requestApprovalRespondedAt",
+            request?.approval?.respondedAt || ""
+        );
+        setValue(
+            "#requestApprovalReference",
+            request?.approval?.reference || ""
+        );
+        setValue(
+            "#requestApprovalNotes",
+            request?.approval?.notes || ""
+        );
+        setValue(
+            "#requestDeliveryStatus",
+            request?.delivery?.status || "pendiente"
+        );
+        setValue("#requestDeliveredAt", request?.delivery?.deliveredAt || "");
+        setValue("#requestDeliveredTo", request?.delivery?.deliveredTo || "");
+        setValue("#requestDeliveredBy", request?.delivery?.deliveredBy || "");
+        setValue("#requestDeliveryNotes", request?.delivery?.notes || "");
+        setValue("#requestCloseReason", request?.closeReason || "");
+        setValue("#requestNewComment", "");
+
+        refreshTypeSections(request);
+        renderHistory(request);
+
+        const statusSelect = $("#requestStatus");
+
+        if (statusSelect) {
+            statusSelect.disabled = Boolean(request?.closed);
+            statusSelect.title = request?.closed
+                ? "Reabre la solicitud para cambiar la etapa"
+                : "";
+        }
 
         setHidden("#deleteRequestBtn", !hasRequest);
         setHidden("#closeRequestBtn", !hasRequest);
@@ -128,7 +498,7 @@ window.App = (() => {
                 "#closeRequestBtn",
                 request.closed
                     ? "Reabrir solicitud"
-                    : "Cerrar solicitud"
+                    : "Finalizar solicitud"
             );
         }
 
@@ -138,11 +508,8 @@ window.App = (() => {
         );
     }
 
-    /* Coreografía del cambio de estatus en el tablero Kanban:
-     * la tarjeta primero DESAPARECE de su columna y, cuando el
-     * fundido termina, se aplican los datos y la tarjeta APARECE
-     * con "pop" en la nueva. Si el tablero no está visible solo
-     * se aplica el cambio, sin animación. */
+    /* ---------------- Transiciones del tablero ---------------- */
+
     function withBoardTransition(id, fromStatus, toStatus, commit) {
         const board = $("#view-tablero");
         const boardVisible = Boolean(board) && !board.hidden;
@@ -160,22 +527,55 @@ window.App = (() => {
 
     function closeRequest(id) {
         const existing = window.Solicitudes.getById(id);
-        const fromStatus = existing?.closed
-            ? "cerrada"
-            : existing?.status;
 
-        const saved = window.Solicitudes.close(id);
+        if (!existing) {
+            window.AppUtils.toast("La solicitud ya no existe.", "error");
+            refresh();
+            return;
+        }
+
+        if (existing.closed) {
+            window.AppUtils.toast("La solicitud ya está finalizada.");
+            return;
+        }
+
+        const modalOpen = $("#requestModal")?.open &&
+            value("#requestId") === id;
+
+        let reason = modalOpen
+            ? value("#requestCloseReason")
+            : existing.closeReason;
+
+        if (!modalOpen) {
+            const answer = window.prompt(
+                "Motivo de cierre (Entregada, Cancelada, Rechazada u otro):",
+                reason || "Entregada"
+            );
+
+            if (answer === null) return;
+            reason = answer;
+        }
+
+        const fromStatus = existing.closed
+            ? "cerrada"
+            : existing.status;
+
+        const saved = window.Solicitudes.close(id, {
+            reason: reason || "Cierre manual"
+        });
 
         if (!saved) {
             window.AppUtils.toast(
-                "No se pudo cerrar la solicitud.",
+                "No se pudo finalizar la solicitud.",
                 "error"
             );
             return;
         }
 
+        closeModal();
+
         window.AppUtils.toast(
-            "Solicitud finalizada: aparece en la columna «Finalizadas» cuando activas ese filtro."
+            "Solicitud finalizada. Activa «Finalizadas» para verla en el tablero."
         );
 
         withBoardTransition(id, fromStatus, "cerrada", refresh);
@@ -197,10 +597,8 @@ window.App = (() => {
         withBoardTransition(id, "cerrada", saved.status, refresh);
     }
 
-    /* Cambio de estado directo desde la tabla (clic en la celda) */
     function changeRequestStatus(id, nextStatus) {
-        const statuses = window.AppUtils.statuses;
-        const request = window.Solicitudes.getById(id);
+        let request = window.Solicitudes.getById(id);
 
         if (!request) {
             window.AppUtils.toast(
@@ -211,13 +609,8 @@ window.App = (() => {
             return;
         }
 
-        // "Finalizada" no es un estado del flujo: cierra el expediente.
         if (nextStatus === "cerrada") {
-            if (request.closed) {
-                refresh();
-            } else {
-                closeRequest(id);
-            }
+            closeRequest(id);
             return;
         }
 
@@ -226,13 +619,12 @@ window.App = (() => {
             return;
         }
 
-        const fromStatus = request.closed
-            ? "cerrada"
-            : request.status;
+        /* Si la solicitud estaba finalizada, primero se reabre para
+         * poder moverla. Así el cambio de etapa no pierde la etapa
+         * anterior y la bitácora registra ambos movimientos. */
+        const wasClosed = request.closed;
 
-        const sameStatus = request.status === nextStatus;
-
-        if (request.closed) {
+        if (wasClosed) {
             const reopened = window.Solicitudes.reopen(id);
 
             if (!reopened) {
@@ -244,12 +636,42 @@ window.App = (() => {
                 return;
             }
 
-            if (sameStatus) {
-                window.AppUtils.toast("Solicitud reabierta.");
-                withBoardTransition(id, fromStatus, nextStatus, refresh);
-                return;
-            }
-        } else if (sameStatus) {
+            request = reopened;
+        }
+
+        const needsWaitDetails = nextStatus === "espera" &&
+            (
+                request.status !== "espera" ||
+                !request.waitReason ||
+                !request.followUpDate
+            );
+
+        const needsApprovalDetails = nextStatus === "culiacan" &&
+            (
+                request.status !== "culiacan" ||
+                !request.approval?.required ||
+                request.approval.status === "no_requiere"
+            );
+
+        if (needsWaitDetails || needsApprovalDetails) {
+            openEditModal(id, { status: nextStatus });
+
+            window.AppUtils.toast(
+                needsWaitDetails
+                    ? "Indica qué se espera y la fecha de seguimiento."
+                    : "Completa la aprobación de Culiacán.",
+                "error"
+            );
+
+            refresh();
+            return;
+        }
+
+        const fromStatus = wasClosed
+            ? "cerrada"
+            : request.status;
+
+        if (!wasClosed && request.status === nextStatus) {
             refresh();
             return;
         }
@@ -257,20 +679,18 @@ window.App = (() => {
         const saved = window.Solicitudes.changeStatus(id, nextStatus);
 
         if (!saved) {
-            window.AppUtils.toast(
-                "No se pudo actualizar el estado.",
-                "error"
-            );
             refresh();
             return;
         }
 
         window.AppUtils.toast(
-            `Estado actualizado a «${statuses[nextStatus]}».`
+            `Etapa actualizada a «${statuses[nextStatus]}».`
         );
 
         withBoardTransition(id, fromStatus, nextStatus, refresh);
     }
+
+    /* ---------------- Modales ---------------- */
 
     function openNewModal(status = "pendiente", category = "") {
         defaultStatus = status;
@@ -284,12 +704,12 @@ window.App = (() => {
             priority: "normal"
         });
 
+        applyStatusFormHints();
         $("#requestModal")?.showModal();
-
         $("#studentName")?.focus();
     }
 
-    function openEditModal(id) {
+    function openEditModal(id, overrides = {}) {
         const request = window.Solicitudes.getById(id);
 
         if (!request) {
@@ -301,8 +721,14 @@ window.App = (() => {
             return;
         }
 
-        setFormData(request);
+        setFormData({ ...request, ...overrides });
         $("#requestModal")?.showModal();
+
+        if (overrides.status === "espera") {
+            $("#requestWaitReason")?.focus();
+        } else if (overrides.status === "culiacan") {
+            $("#requestApprovalStatus")?.focus();
+        }
     }
 
     function closeModal() {
@@ -313,21 +739,29 @@ window.App = (() => {
         }
     }
 
+    /* ---------------- Estadísticas y filtros ---------------- */
+
     function renderStats() {
         const stats = window.Solicitudes.getStats();
 
         setText("#statTotal", stats.total);
         setText("#statPending", stats.pending);
         setText("#statProgress", stats.progress);
-        setText("#statResolved", stats.resolved);
-        setText("#navTotal", stats.total);
+        setText("#statWaiting", stats.waiting);
+        setText("#statCuliacan", stats.culiacan);
+        setText("#statResolved", stats.ready);
+        setText("#statClosed", stats.closed);
+        setText("#statOverdue", stats.overdue);
+        setText("#navTotal", stats.active);
     }
 
     function getFilters() {
         return {
             query: value("#searchInput"),
             category: value("#filterCategory"),
-            priority: value("#filterPriority")
+            priority: value("#filterPriority"),
+            approval: value("#filterApproval"),
+            waitReason: value("#filterWaitReason")
         };
     }
 
@@ -368,7 +802,7 @@ window.App = (() => {
                     )
                 );
                 break;
-            default: // "recent": más recientes primero (por fecha de creación)
+            default:
                 sorted.sort((a, b) =>
                     String(b.createdAt ?? "")
                         .localeCompare(String(a.createdAt ?? ""))
@@ -383,12 +817,7 @@ window.App = (() => {
     let solPage = 1;
     const SOL_PAGE_SIZE = 15;
 
-    /* Ordenamiento de la tabla de Solicitudes (estilo Excel):
-     * el usuario puede ordenar desde el menú del toolbar o
-     * haciendo clic en los encabezados de columna. Ambos
-     * caminos comparten el mismo estado y se sincronizan. */
-
-    const statusOrder = Object.keys(window.AppUtils.statuses);
+    const statusOrder = [...Object.keys(statuses), "cerrada"];
 
     const solSort = { key: "createdAt", dir: "desc" };
 
@@ -415,14 +844,14 @@ window.App = (() => {
                 return (priorityOrder[a.priority] ?? 9) -
                     (priorityOrder[b.priority] ?? 9);
             case "status":
-                return statusOrder.indexOf(a.status) -
-                    statusOrder.indexOf(b.status);
+                return statusOrder.indexOf(a.closed ? "cerrada" : a.status) -
+                    statusOrder.indexOf(b.closed ? "cerrada" : b.status);
             case "assignee":
                 return String(a.assignee ?? "")
                     .localeCompare(String(b.assignee ?? ""), "es");
             case "dueDate":
                 return String(a.dueDate || "9999-12-31")
-                    .localeCompare(String(b.dueDate || "9999-12-31"));
+                    .localeCompare(b.dueDate || "9999-12-31");
             case "createdAt":
             default:
                 return String(a.createdAt ?? "")
@@ -491,17 +920,21 @@ window.App = (() => {
     }
 
     function getSolRequests() {
+        const statusFilter = value("#solFilterStatus");
+        const showClosedValue = statusFilter === "cerrada"
+            ? true
+            : (showClosed ? undefined : false);
+
         const requests = window.Solicitudes.search({
             query: value("#solSearchInput"),
             category: value("#solFilterCategory"),
-            status: value("#solFilterStatus")
+            status: statusFilter === "cerrada" ? "" : statusFilter,
+            approval: value("#solFilterApproval"),
+            waitReason: value("#solFilterWaitReason"),
+            closed: showClosedValue
         });
 
-        return applySolSort(
-            showClosed
-                ? requests
-                : requests.filter(request => !request.closed)
-        );
+        return applySolSort(requests);
     }
 
     function renderSolicitudes() {
@@ -566,21 +999,16 @@ window.App = (() => {
             window.Solicitudes.search(getFilters())
         );
 
-        // El tablero NO muestra las solicitudes finalizadas a menos
-        // que se active el filtro "Finalizadas".
         const boardRequests = showClosedBoard
             ? requests
             : requests.filter(request => !request.closed);
 
-        // Cada vista se actualiza por separado: si una falla,
-        // las demás siguen mostrando información.
         renderSafely("tablero", () => {
             window.Kanban.render(boardRequests);
 
-            // La columna "Finalizadas" solo se muestra con el filtro activo.
             setHidden("#columnClosedCard", !showClosedBoard);
             $("#kanbanBoard")?.classList.toggle(
-                "kanban-board--five",
+                "kanban-board--six",
                 showClosedBoard
             );
         });
@@ -592,6 +1020,9 @@ window.App = (() => {
         renderSafely("resumen de trámites", () =>
             window.Views.renderCatalog()
         );
+        renderSafely("atención de hoy", () =>
+            window.Views.renderAttention()
+        );
         renderSafely("reportes", () =>
             window.Views.renderReports()
         );
@@ -599,9 +1030,11 @@ window.App = (() => {
     }
 
     function clearFilters() {
-        $("#searchInput").value = "";
-        $("#filterCategory").value = "";
-        $("#filterPriority").value = "";
+        setValue("#searchInput", "");
+        setValue("#filterCategory", "");
+        setValue("#filterPriority", "");
+        setValue("#filterApproval", "");
+        setValue("#filterWaitReason", "");
 
         refresh();
     }
@@ -609,7 +1042,7 @@ window.App = (() => {
     function handleSubmit(event) {
         event.preventDefault();
 
-        const id = $("#requestId").value;
+        const id = value("#requestId");
         const data = getFormData();
 
         const previous = id ? window.Solicitudes.getById(id) : null;
@@ -628,9 +1061,6 @@ window.App = (() => {
                 : "Solicitud creada correctamente."
         );
 
-        // Si el estatus cambió (o se finalizó/reabrió), la tarjeta
-        // del tablero hace la coreografía completa: desaparece de su
-        // columna y aparece con "pop" en la nueva.
         if (previous) {
             const before = previous.closed
                 ? "cerrada"
@@ -647,7 +1077,7 @@ window.App = (() => {
     }
 
     function handleDelete() {
-        const id = $("#requestId").value;
+        const id = value("#requestId");
 
         if (!id) return;
 
@@ -741,7 +1171,7 @@ window.App = (() => {
     }
 
     function filterByCategory(category) {
-        $("#solFilterCategory").value = category;
+        setValue("#solFilterCategory", category);
         solPage = 1;
 
         navigate("solicitudes");
@@ -770,10 +1200,46 @@ window.App = (() => {
 
         on("#closeModalBtn", "click", closeModal);
         on("#cancelModalBtn", "click", closeModal);
-        on("#requestCategory", "change", updateDocsHint);
+        on("#requestCategory", "change", () => {
+            refreshTypeSections(null, { forceTypeApproval: true });
+            applyStatusFormHints();
+        });
+        on("#requestStatus", "change", applyStatusFormHints);
+        on("#requestApprovalRequired", "change", toggleApprovalFields);
+
+        on("#requestApprovalStatus", "change", () => {
+            const status = value("#requestApprovalStatus");
+
+            if (status === "enviada" && !value("#requestApprovalSentAt")) {
+                setValue("#requestApprovalSentAt", todayString());
+            }
+
+            if (
+                (status === "aprobada" || status === "rechazada") &&
+                !value("#requestApprovalRespondedAt")
+            ) {
+                setValue("#requestApprovalRespondedAt", todayString());
+            }
+        });
+
+        on("#requestDeliveryStatus", "change", () => {
+            if (value("#requestDeliveryStatus") === "entregada") {
+                if (!value("#requestDeliveredAt")) {
+                    setValue("#requestDeliveredAt", todayString());
+                }
+
+                if (!value("#requestDeliveredBy")) {
+                    setValue("#requestDeliveredBy", getCurrentUser());
+                }
+
+                if (!value("#requestCloseReason")) {
+                    setValue("#requestCloseReason", "Entregada");
+                }
+            }
+        });
 
         on("#closeRequestBtn", "click", () => {
-            const id = $("#requestId").value;
+            const id = value("#requestId");
 
             if (!id) return;
 
@@ -781,9 +1247,8 @@ window.App = (() => {
 
             if (!request) return;
 
-            closeModal();
-
             if (request.closed) {
+                closeModal();
                 reopenRequest(id);
             } else {
                 closeRequest(id);
@@ -793,13 +1258,14 @@ window.App = (() => {
         on("#deleteRequestBtn", "click", handleDelete);
         on("#menuToggle", "click", toggleSidebar);
 
-        on("#searchInput", "input", refresh);
+        on("#searchInput", "input", debounce(refresh));
         on("#filterCategory", "change", refresh);
         on("#filterPriority", "change", refresh);
+        on("#filterApproval", "change", refresh);
+        on("#filterWaitReason", "change", refresh);
         on("#clearFiltersBtn", "click", clearFilters);
         on("#sortOrder", "change", refresh);
 
-        // Ordenar al hacer clic en los encabezados (como en Excel).
         document
             .querySelectorAll("#view-solicitudes th[data-sort]")
             .forEach(th => {
@@ -810,10 +1276,10 @@ window.App = (() => {
                 });
             });
 
-        on("#solSearchInput", "input", () => {
+        on("#solSearchInput", "input", debounce(() => {
             solPage = 1;
             renderSolicitudes();
-        });
+        }));
 
         on("#solFilterStatus", "change", () => {
             solPage = 1;
@@ -821,6 +1287,16 @@ window.App = (() => {
         });
 
         on("#solFilterCategory", "change", () => {
+            solPage = 1;
+            renderSolicitudes();
+        });
+
+        on("#solFilterApproval", "change", () => {
+            solPage = 1;
+            renderSolicitudes();
+        });
+
+        on("#solFilterWaitReason", "change", () => {
             solPage = 1;
             renderSolicitudes();
         });
@@ -841,9 +1317,11 @@ window.App = (() => {
         });
 
         on("#clearSolFiltersBtn", "click", () => {
-            $("#solSearchInput").value = "";
-            $("#solFilterStatus").value = "";
-            $("#solFilterCategory").value = "";
+            setValue("#solSearchInput", "");
+            setValue("#solFilterStatus", "");
+            setValue("#solFilterCategory", "");
+            setValue("#solFilterApproval", "");
+            setValue("#solFilterWaitReason", "");
             solPage = 1;
             resetSolSort();
             renderSolicitudes();
@@ -872,10 +1350,26 @@ window.App = (() => {
             });
         });
 
-        // Cerrar al pulsar fuera del contenido del diálogo.
         on("#requestModal", "click", event => {
             if (event.target === $("#requestModal")) {
                 closeModal();
+            }
+        });
+
+        on("#backupBtn", "click", () => {
+            window.Backup?.exportData();
+        });
+
+        on("#restoreBtn", "click", () => {
+            $("#restoreInput")?.click();
+        });
+
+        on("#restoreInput", "change", event => {
+            const file = event.target.files?.[0];
+
+            if (file) {
+                window.Backup?.importData(file);
+                event.target.value = "";
             }
         });
 
@@ -885,10 +1379,6 @@ window.App = (() => {
 
     /* ---------------- Validación de archivos ---------------- */
 
-    // Si el navegador carga un index.html antiguo (por ejemplo, una
-    // copia en otra carpeta o la caché), faltan secciones de las
-    // vistas y el contenido sale en blanco. En ese caso se muestra
-    // un aviso visible en lugar de dejar la pantalla vacía.
     function validateViews() {
         const missing = Object.keys(viewMeta).filter(
             name => !document.getElementById(`view-${name}`)
@@ -906,7 +1396,7 @@ window.App = (() => {
                 (faltan las vistas: ${escapeHTMLText(missing.join(", "))}).
                 Recarga con <b>Ctrl + F5</b> y revisa que la barra de
                 direcciones apunte a la carpeta más reciente del proyecto
-                (<code>...\ssocial app\index.html</code>).
+                (<code>...\\ssocial app\\index.html</code>).
             </span>
         `;
 
@@ -933,21 +1423,6 @@ window.App = (() => {
         );
 
         validateViews();
-
-        // La aplicación siempre arranca en la pantalla principal,
-        // sin importar qué vista traiga la URL.
-        if (window.location.hash) {
-            try {
-                history.replaceState(
-                    null,
-                    "",
-                    window.location.pathname + window.location.search
-                );
-            } catch (error) {
-                window.location.hash = "";
-            }
-        }
-
         initDate();
         initEvents();
         syncSortControls();

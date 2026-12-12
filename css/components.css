@@ -236,6 +236,136 @@
     color: var(--color-text-muted, #68758a);
 }
 
+/* Secciones del formulario de solicitud */
+
+.form-section {
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.form-section:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.form-section__title {
+    margin: 0 0 14px;
+    color: var(--color-primary);
+    font-size: 14px;
+    letter-spacing: 0.2px;
+}
+
+/* Checklist de documentos del expediente */
+
+.docs-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.docs-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    font-size: 12px;
+    background: #f8fafd;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background var(--transition), border-color var(--transition);
+}
+
+.docs-check:hover {
+    background: #ffffff;
+    border-color: #c9d5e6;
+}
+
+.docs-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    accent-color: var(--color-success);
+}
+
+.docs-check__name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.docs-check__status {
+    color: var(--color-text-light);
+    font-size: 10.5px;
+    white-space: nowrap;
+}
+
+.docs-check:has(input:checked) {
+    background: var(--color-success-light, #e9f8f0);
+    border-color: #bfe8d7;
+}
+
+.docs-check:has(input:checked) .docs-check__status {
+    color: var(--color-success);
+    font-weight: 700;
+}
+
+/* Bitácora e historial dentro del modal */
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 260px;
+    margin-bottom: 14px;
+    padding: 4px 2px;
+    overflow-y: auto;
+}
+
+.history-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    font-size: 11px;
+    background: #f8fafd;
+    border-left: 3px solid #c9d8ef;
+    border-radius: 0 6px 6px 0;
+}
+
+.history-item--comment {
+    background: #fffaf0;
+    border-left-color: var(--uas-gold);
+}
+
+.history-item__meta {
+    color: var(--color-text-light);
+    font-size: 9.5px;
+}
+
+.history-item__action {
+    color: var(--color-text);
+    font-size: 11.5px;
+}
+
+.history-item__detail {
+    color: var(--color-text-secondary);
+}
+
+.history-item__note {
+    color: var(--color-text-secondary);
+    font-style: italic;
+}
+
+.history-empty {
+    margin: 0 0 10px;
+    color: var(--color-text-light);
+    font-size: 11.5px;
+}
+
 /* Lista de documentos requeridos (modal de tipos) */
 
 .docs-list {
@@ -324,6 +454,11 @@
 .modal::backdrop {
     background: rgba(20, 30, 50, 0.55);
     backdrop-filter: blur(3px);
+}
+
+#requestModal {
+    width: min(880px, calc(100% - 30px));
+    max-width: 880px;
 }
 
 .modal__content {
@@ -419,14 +554,31 @@
 
 @media (max-width: 600px) {
     .toolbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: stretch;
-        flex-direction: column;
+        gap: 8px;
     }
 
-    .search-box,
+    .search-box {
+        grid-column: 1 / -1;
+        min-height: 42px;
+    }
+
     .toolbar select,
     .toolbar .button {
         width: 100%;
+        min-width: 0;
+    }
+
+    .toolbar select {
+        padding: 0 24px 0 9px;
+        font-size: 11px;
+    }
+
+    .toolbar .toggle-closed {
+        width: 100%;
+        justify-content: center;
     }
 
     .form-grid {

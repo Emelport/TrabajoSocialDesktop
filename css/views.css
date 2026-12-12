@@ -56,6 +56,138 @@
     font-size: 12px;
 }
 
+/* ---------------- Atención de hoy (dashboard) ---------------- */
+
+.attention {
+    margin-bottom: 30px;
+}
+
+.attention__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.attention__header h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+}
+
+.attention__header p {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.attention-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.attention-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 15px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-top: 3px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+.attention-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.attention-card__icon {
+    color: var(--color-primary);
+    font-size: 18px;
+}
+
+.attention-card__count {
+    display: inline-grid;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    place-items: center;
+    color: var(--color-primary);
+    background: var(--color-primary-light);
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.attention-card h3 {
+    margin: 0 0 4px;
+    font-size: 13px;
+}
+
+.attention-card p {
+    margin: 0 0 10px;
+    color: var(--color-text-light);
+    font-size: 10.5px;
+    line-height: 1.4;
+}
+
+.attention-card__list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.attention-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 7px 8px;
+    text-align: left;
+    background: #f8fafd;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color var(--transition), background var(--transition);
+}
+
+.attention-item:hover,
+.attention-item:focus-visible {
+    background: #ffffff;
+    border-color: var(--color-primary);
+    outline: none;
+}
+
+.attention-item__title {
+    color: var(--color-text);
+    font-size: 11px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.attention-item__meta {
+    color: var(--color-text-light);
+    font-size: 9.5px;
+    overflow-wrap: anywhere;
+}
+
+.attention-card__empty {
+    color: var(--color-text-light);
+    font-size: 11px;
+}
+
+.attention-card__more {
+    margin-top: 8px;
+    color: var(--color-text-light);
+    font-size: 10px;
+}
+
 /* ---------------- Listado en tabla (solicitudes) ---------------- */
 
 .table-card {
@@ -127,6 +259,69 @@
 .data-table__overdue {
     color: var(--color-danger);
     font-weight: 700;
+}
+
+.data-table__muted {
+    color: #a1aaba;
+}
+
+/* Resumen de documentos recibidos: 1/2, 2/2 */
+
+.docs-summary {
+    display: inline-block;
+    min-width: 36px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.docs-summary--complete {
+    color: #147954;
+    background: #e3f6ee;
+}
+
+.docs-summary--pending {
+    color: #9a6a10;
+    background: #fdf3dd;
+}
+
+/* Estado de la aprobación de Culiacán */
+
+.approval-chip {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.approval-chip--no_requiere {
+    color: #68758a;
+    background: #edf0f4;
+}
+
+.approval-chip--pendiente {
+    color: #9a5b06;
+    background: #fdf3dd;
+}
+
+.approval-chip--enviada {
+    color: #0b5f59;
+    background: #e0f2f1;
+}
+
+.approval-chip--aprobada {
+    color: #147954;
+    background: #e3f6ee;
+}
+
+.approval-chip--rechazada {
+    color: #c52b24;
+    background: #fff0ee;
 }
 
 .table-empty {
@@ -214,6 +409,11 @@
     background: #f1e9fc;
 }
 
+.status-chip--culiacan {
+    color: #0b5f59;
+    background: #e0f2f1;
+}
+
 .status-chip--resuelto {
     color: #147954;
     background: #e3f6ee;
@@ -264,60 +464,104 @@
    ============================================================ */
 
 #view-solicitudes .data-table {
-    min-width: 860px;
+    min-width: 1109px;
     table-layout: fixed;
 }
 
 #view-solicitudes .data-table th {
-    padding: 7px 10px;
-    font-size: 10px;
-    letter-spacing: 0.6px;
+    padding: 7px 8px;
+    font-size: 9.5px;
+    letter-spacing: 0.45px;
     white-space: nowrap;
     overflow: hidden;
 }
 
 #view-solicitudes .data-table td {
-    padding: 4px 10px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* Alumno y matrícula en el mismo renglón */
-#view-solicitudes .data-table td strong {
-    display: inline;
-    font-size: 12px;
+#view-solicitudes .th-sort {
+    gap: 3px;
+    padding: 7px 8px;
 }
 
-#view-solicitudes .data-table__sub::before {
-    content: "· ";
+/* Alumno arriba y matrícula abajo, para no sacrificar el nombre */
+#view-solicitudes .data-table td strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 11.5px;
+    line-height: 1.25;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+#view-solicitudes .data-table td:nth-child(2) .data-table__clip,
+#view-solicitudes .data-table td:nth-child(8) .data-table__clip {
+    display: -webkit-box;
+    overflow: hidden;
+    line-height: 1.25;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 #view-solicitudes .data-table__sub {
-    font-size: 11px;
+    display: block;
+    overflow: hidden;
+    font-size: 9.5px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* Anchos de columna: todo cabe sin scroll horizontal */
-#view-solicitudes .data-table th:nth-child(1) { width: 11%; } /* Folio */
-#view-solicitudes .data-table th:nth-child(2) { width: 17%; } /* Alumno */
-#view-solicitudes .data-table th:nth-child(3) { width: 14%; } /* Trámite */
-#view-solicitudes .data-table th:nth-child(4) { width: 10%; } /* Prioridad */
-#view-solicitudes .data-table th:nth-child(5) { width: 10%; } /* Estado */
-#view-solicitudes .data-table th:nth-child(6) { width: 12%; } /* Responsable */
-#view-solicitudes .data-table th:nth-child(7) { width: 12%; } /* Fecha límite */
-#view-solicitudes .data-table th:nth-child(8) { width: 14%; } /* Acciones */
+#view-solicitudes .data-table__sub::before {
+    content: none;
+}
 
-/* Acciones más reducidas para caber en un solo renglón */
+#view-solicitudes .data-table td:nth-child(1) .request-card__folio {
+    font-size: 9px;
+    letter-spacing: 0.15px;
+}
+
+/* Anchos de columna: 11 columnas del expediente */
+#view-solicitudes .data-table th:nth-child(1) { width: 88px; }  /* Folio */
+#view-solicitudes .data-table th:nth-child(2) { width: 152px; } /* Alumno */
+#view-solicitudes .data-table th:nth-child(3) { width: 128px; } /* Trámite */
+#view-solicitudes .data-table th:nth-child(4) { width: 60px; }  /* Docs */
+#view-solicitudes .data-table th:nth-child(5) { width: 72px; }  /* Prioridad */
+#view-solicitudes .data-table th:nth-child(6) { width: 102px; } /* Estado */
+#view-solicitudes .data-table th:nth-child(7) { width: 118px; } /* Aprobación */
+#view-solicitudes .data-table th:nth-child(8) { width: 120px; } /* Responsable */
+#view-solicitudes .data-table th:nth-child(9) { width: 90px; }  /* Seguimiento */
+#view-solicitudes .data-table th:nth-child(10) { width: 86px; } /* Fecha límite */
+#view-solicitudes .data-table th:nth-child(11) { width: 112px; } /* Acciones */
+
+#view-solicitudes .status-chip {
+    padding: 3px 7px;
+    font-size: 9.5px;
+}
+
+#view-solicitudes .approval-chip {
+    padding: 3px 6px;
+    font-size: 9px;
+}
+
+/* Acciones reducidas para caber en un solo renglón */
 #view-solicitudes .data-table__actions {
     justify-content: flex-end;
-    gap: 4px;
+    gap: 3px;
 }
 
 #view-solicitudes .data-table__actions .button--sm {
     min-height: 0;
-    padding: 5px 8px;
-    font-size: 11px;
+    padding: 4px 5px;
+    font-size: 9.5px;
 }
 
 /* Encabezados ordenables: clic para ordenar la columna (estilo Excel) */
@@ -457,6 +701,7 @@ th[aria-sort="descending"] .th-sort__icon {
 .status-select[data-status="pendiente"] { color: #9a6a10; background: #fdf3dd; }
 .status-select[data-status="proceso"] { color: #14548f; background: #e3f0fb; }
 .status-select[data-status="espera"] { color: #6b46a8; background: #f1e9fc; }
+.status-select[data-status="culiacan"] { color: #0b5f59; background: #e0f2f1; }
 .status-select[data-status="resuelto"] { color: #147954; background: #e3f6ee; }
 .status-select[data-status="cerrada"] {
     color: #7a6410;
@@ -476,10 +721,32 @@ th[aria-sort="descending"] .th-sort__icon {
 .status-select option[value="pendiente"] { color: #9a6a10; background: #fdf3dd; }
 .status-select option[value="proceso"] { color: #14548f; background: #e3f0fb; }
 .status-select option[value="espera"] { color: #6b46a8; background: #f1e9fc; }
+.status-select option[value="culiacan"] { color: #0b5f59; background: #e0f2f1; }
 .status-select option[value="resuelto"] { color: #147954; background: #e3f6ee; }
 .status-select option[value="cerrada"] { color: #7a6410; background: #f8f1dc; }
 
 /* ---------------- Catálogo de trámites ---------------- */
+
+#view-categorias .data-table {
+    table-layout: fixed;
+}
+
+#view-categorias .data-table th:nth-child(1) { width: 165px; } /* Tipo */
+#view-categorias .data-table th:nth-child(2) { width: 205px; } /* Descripción */
+#view-categorias .data-table th:nth-child(3) { width: 245px; } /* Documentos */
+#view-categorias .data-table th:nth-child(4) { width: 115px; } /* Aprobación */
+#view-categorias .data-table th:nth-child(5) { width: 68px; }  /* SLA */
+#view-categorias .data-table th:nth-child(6) { width: 85px; }  /* Solicitudes */
+#view-categorias .data-table th:nth-child(7) { width: 136px; } /* Acciones */
+
+#view-categorias .data-table td:nth-child(5),
+#view-categorias .data-table td:nth-child(6) {
+    white-space: nowrap;
+}
+
+#view-categorias .data-table__actions {
+    justify-content: flex-end;
+}
 
 .catalog-grid {
     display: grid;
@@ -555,7 +822,9 @@ th[aria-sort="descending"] .th-sort__icon {
 .catalog-card__segment--pendiente { background: var(--color-pending); }
 .catalog-card__segment--proceso { background: var(--color-progress); }
 .catalog-card__segment--espera { background: var(--color-waiting); }
+.catalog-card__segment--culiacan { background: var(--color-culiacan); }
 .catalog-card__segment--resuelto { background: var(--color-resolved); }
+.catalog-card__segment--cerrada { background: var(--color-closed); }
 
 .catalog-card__legend {
     display: flex;
@@ -582,7 +851,9 @@ th[aria-sort="descending"] .th-sort__icon {
 .catalog-card__dot--pendiente { background: var(--color-pending); }
 .catalog-card__dot--proceso { background: var(--color-progress); }
 .catalog-card__dot--espera { background: var(--color-waiting); }
+.catalog-card__dot--culiacan { background: var(--color-culiacan); }
 .catalog-card__dot--resuelto { background: var(--color-resolved); }
+.catalog-card__dot--cerrada { background: var(--color-closed); }
 
 .catalog-card__actions {
     display: flex;
@@ -655,7 +926,24 @@ th[aria-sort="descending"] .th-sort__icon {
 .bar__fill--status-pendiente { background: var(--color-pending); }
 .bar__fill--status-proceso { background: var(--color-progress); }
 .bar__fill--status-espera { background: var(--color-waiting); }
+.bar__fill--status-culiacan { background: var(--color-culiacan); }
 .bar__fill--status-resuelto { background: var(--color-resolved); }
+.bar__fill--status-cerrada { background: var(--color-closed); }
+
+/* Barras por aprobación */
+.bar__fill--approval-pendiente { background: var(--color-approval-pending); }
+.bar__fill--approval-enviada { background: var(--color-approval-sent); }
+.bar__fill--approval-aprobada { background: var(--color-approval-approved); }
+.bar__fill--approval-rechazada { background: var(--color-approval-rejected); }
+
+/* Barras por motivo de espera */
+.bar__fill--wait-documentos { background: #e5a12b; }
+.bar__fill--wait-encargado { background: #9366d8; }
+.bar__fill--wait-culiacan { background: #0f766e; }
+.bar__fill--wait-pago { background: #1b68ab; }
+.bar__fill--wait-otra_area { background: #64748b; }
+.bar__fill--wait-alumno { background: #ed7d31; }
+.bar__fill--wait-otro { background: #7d899c; }
 
 /* Barras por prioridad */
 .bar__fill--priority-urgente { background: var(--color-urgent); }
@@ -688,14 +976,25 @@ th[aria-sort="descending"] .th-sort__icon {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .attention-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     .report-grid {
         grid-template-columns: 1fr;
     }
 }
 
+@media (max-width: 820px) {
+    .attention-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 600px) {
     .quick-access,
-    .catalog-grid {
+    .catalog-grid,
+    .attention-grid {
         grid-template-columns: 1fr;
     }
 }

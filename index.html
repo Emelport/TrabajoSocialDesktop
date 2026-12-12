@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Trabajo Social | Control Escolar</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,7 +49,16 @@
                 <div>
                     <strong>Modo local</strong>
                     <span>Sin conexión a servidor</span>
-                    <span class="sidebar__version" id="appVersion">Interfaz v2026-10-31.5</span>
+                    <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.1</span>
+                    <div class="sidebar__backup">
+                        <button type="button" class="sidebar__backup-btn" id="backupBtn">
+                            Respaldar datos
+                        </button>
+                        <button type="button" class="sidebar__backup-btn" id="restoreBtn">
+                            Restaurar respaldo
+                        </button>
+                        <input type="file" id="restoreInput" accept="application/json,.json" hidden>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -118,15 +128,39 @@
                 <article class="stat-card">
                     <div class="stat-card__top"><span>En proceso</span><span>↻</span></div>
                     <strong id="statProgress">0</strong>
-                    <span class="stat-card__description">En atención</span>
+                    <span class="stat-card__description">En revisión</span>
                 </article>
 
-                    <article class="stat-card">
-                        <div class="stat-card__top"><span>Resueltas</span><span>✓</span></div>
-                        <strong id="statResolved">0</strong>
-                        <span class="stat-card__description">Casos finalizados</span>
-                    </article>
-                </section>
+                <article class="stat-card">
+                    <div class="stat-card__top"><span>En espera</span><span>⏸</span></div>
+                    <strong id="statWaiting">0</strong>
+                    <span class="stat-card__description">Documentos, encargado u otra área</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-card__top"><span>En Culiacán</span><span>➜</span></div>
+                    <strong id="statCuliacan">0</strong>
+                    <span class="stat-card__description">Esperando aprobación externa</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-card__top"><span>Listas para entregar</span><span>✓</span></div>
+                    <strong id="statResolved">0</strong>
+                    <span class="stat-card__description">Trámite concluido, falta entrega</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-card__top"><span>Finalizadas</span><span>🗄</span></div>
+                    <strong id="statClosed">0</strong>
+                    <span class="stat-card__description">Entregadas, canceladas o rechazadas</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-card__top"><span>Vencidas</span><span>⚠</span></div>
+                    <strong id="statOverdue">0</strong>
+                    <span class="stat-card__description">Fuera de fecha límite</span>
+                </article>
+            </section>
 
                 <section class="quick-access" aria-label="Accesos rápidos">
                     <a href="#/tablero" class="quick-card">
@@ -150,6 +184,16 @@
                             <span>Resumen por estado y trámite</span>
                         </div>
                     </a>
+                </section>
+
+                <section class="attention" aria-label="Atención de hoy">
+                    <div class="attention__header">
+                        <div>
+                            <h2>Atención de hoy</h2>
+                            <p>Seguimientos, vencidas y pendientes que requieren acción.</p>
+                        </div>
+                    </div>
+                    <div class="attention-grid" id="attentionGrid"></div>
                 </section>
             </section>
 
@@ -187,6 +231,26 @@
                         <option value="alta">Alta</option>
                         <option value="normal">Normal</option>
                         <option value="baja">Baja</option>
+                    </select>
+
+                    <select id="filterApproval" aria-label="Filtrar por aprobación">
+                        <option value="">Todas las aprobaciones</option>
+                        <option value="requiere">Requiere aprobación</option>
+                        <option value="pendiente">Pendiente de envío</option>
+                        <option value="enviada">Enviada a Culiacán</option>
+                        <option value="aprobada">Aprobada</option>
+                        <option value="rechazada">Rechazada</option>
+                    </select>
+
+                    <select id="filterWaitReason" aria-label="Filtrar por motivo de espera">
+                        <option value="">Todos los motivos</option>
+                        <option value="documentos">Documentos del alumno</option>
+                        <option value="encargado">Revisión del encargado</option>
+                        <option value="culiacan">Aprobación de Culiacán</option>
+                        <option value="pago">Pago / tesorería</option>
+                        <option value="otra_area">Otra área</option>
+                        <option value="alumno">Alumno no localizado</option>
+                        <option value="otro">Otro motivo</option>
                     </select>
 
                     <select id="sortOrder" aria-label="Ordenar solicitudes">
@@ -255,16 +319,32 @@
                         </button>
                     </section>
 
+                    <section class="kanban-column" data-status="culiacan">
+                        <header class="kanban-column__header">
+                            <div class="kanban-column__title">
+                                <span class="status-dot status-dot--culiacan"></span>
+                                <h3>En Culiacán</h3>
+                                <span class="kanban-count" id="countCuliacan">0</span>
+                            </div>
+                        </header>
+                        <div class="kanban-column__body" id="columnCuliacan">
+                            <div class="kanban-empty"><p>No hay solicitudes en Culiacán</p></div>
+                        </div>
+                        <button type="button" class="add-card" data-new-status="culiacan">
+                            + Agregar solicitud
+                        </button>
+                    </section>
+
                     <section class="kanban-column" data-status="resuelto">
                         <header class="kanban-column__header">
                             <div class="kanban-column__title">
                                 <span class="status-dot status-dot--resolved"></span>
-                                <h3>Resueltas</h3>
+                                <h3>Listas para entregar</h3>
                                 <span class="kanban-count" id="countResolved">0</span>
                             </div>
                         </header>
                         <div class="kanban-column__body" id="columnResolved">
-                            <div class="kanban-empty"><p>No hay solicitudes resueltas</p></div>
+                            <div class="kanban-empty"><p>No hay solicitudes listas para entregar</p></div>
                         </div>
                         <button type="button" class="add-card" data-new-status="resuelto">
                             + Agregar solicitud
@@ -314,7 +394,9 @@
                         <option value="pendiente">Pendiente</option>
                         <option value="proceso">En proceso</option>
                         <option value="espera">En espera</option>
-                        <option value="resuelto">Resuelto</option>
+                        <option value="culiacan">En Culiacán</option>
+                        <option value="resuelto">Lista para entregar</option>
+                        <option value="cerrada">Finalizada</option>
                     </select>
 
                     <select id="solFilterCategory" aria-label="Filtrar por trámite">
@@ -325,6 +407,26 @@
                         <option value="recibos">Recibos y pagos</option>
                         <option value="especial">Caso especial</option>
                         <option value="otro">Otro</option>
+                    </select>
+
+                    <select id="solFilterApproval" aria-label="Filtrar por aprobación">
+                        <option value="">Todas las aprobaciones</option>
+                        <option value="requiere">Requiere aprobación</option>
+                        <option value="pendiente">Pendiente de envío</option>
+                        <option value="enviada">Enviada a Culiacán</option>
+                        <option value="aprobada">Aprobada</option>
+                        <option value="rechazada">Rechazada</option>
+                    </select>
+
+                    <select id="solFilterWaitReason" aria-label="Filtrar por motivo de espera">
+                        <option value="">Todos los motivos</option>
+                        <option value="documentos">Documentos del alumno</option>
+                        <option value="encargado">Revisión del encargado</option>
+                        <option value="culiacan">Aprobación de Culiacán</option>
+                        <option value="pago">Pago / tesorería</option>
+                        <option value="otra_area">Otra área</option>
+                        <option value="alumno">Alumno no localizado</option>
+                        <option value="otro">Otro motivo</option>
                     </select>
 
                     <select id="solSortOrder" aria-label="Ordenar solicitudes">
@@ -341,7 +443,7 @@
                         aria-pressed="false">🗄 Finalizadas</button>
 
                     <button type="button" class="button button--secondary" id="exportExcelBtn">
-                        ⤓ Exportar Excel
+                        ⤓ Exportar CSV
                     </button>
 
                     <button type="button" class="button button--secondary"
@@ -370,6 +472,7 @@
                                             <span class="th-sort__icon" aria-hidden="true">↕</span>
                                         </button>
                                     </th>
+                                    <th title="Documentos recibidos">Docs</th>
                                     <th data-sort="priority" class="th-sortable" aria-sort="none">
                                         <button type="button" class="th-sort">Prioridad
                                             <span class="th-sort__icon" aria-hidden="true">↕</span>
@@ -380,11 +483,13 @@
                                             <span class="th-sort__icon" aria-hidden="true">↕</span>
                                         </button>
                                     </th>
+                                    <th>Aprobación</th>
                                     <th data-sort="assignee" class="th-sortable" aria-sort="none">
                                         <button type="button" class="th-sort">Responsable
                                             <span class="th-sort__icon" aria-hidden="true">↕</span>
                                         </button>
                                     </th>
+                                    <th>Seguimiento</th>
                                     <th data-sort="dueDate" class="th-sortable" aria-sort="none">
                                         <button type="button" class="th-sort">Fecha límite
                                             <span class="th-sort__icon" aria-hidden="true">↕</span>
@@ -427,7 +532,7 @@
                     <div>
                         <span class="eyebrow">CATÁLOGOS</span>
                         <h1>Tipos de trámite</h1>
-                        <p>Administra los trámites disponibles: agrega, edita o elimina tipos y define si requieren documentos.</p>
+                        <p>Administra los trámites disponibles: agrega, edita o elimina tipos y define documentos, aprobación y SLA.</p>
                     </div>
                     <button type="button" class="button button--primary" id="newTipoBtn">
                         + Nuevo tipo de trámite
@@ -442,6 +547,8 @@
                                     <th>Tipo de trámite</th>
                                     <th>Descripción</th>
                                     <th>Documentos</th>
+                                    <th>Aprobación</th>
+                                    <th>SLA</th>
                                     <th>Solicitudes</th>
                                     <th aria-label="Acciones"></th>
                                 </tr>
@@ -492,69 +599,268 @@
 
             <input type="hidden" id="requestId">
 
-            <div class="form-grid">
+            <div class="form-section">
+                <h3 class="form-section__title">Datos del alumno</h3>
+                <div class="form-grid">
+                    <label class="form-field form-field--full">
+                        <span>Nombre del alumno *</span>
+                        <input type="text" id="studentName" maxlength="150" required
+                            placeholder="Nombre completo">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Matrícula</span>
+                        <input type="text" id="studentEnrollment" maxlength="50"
+                            placeholder="Número de matrícula">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Semestre</span>
+                        <input type="text" id="studentSemester" maxlength="20"
+                            placeholder="Ej. 5">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Grupo</span>
+                        <input type="text" id="studentGroup" maxlength="20"
+                            placeholder="Ej. A">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Teléfono de contacto</span>
+                        <input type="tel" id="contactPhone" maxlength="30"
+                            placeholder="Teléfono del alumno">
+                    </label>
+
+                    <label class="form-field form-field--full">
+                        <span>Correo de contacto</span>
+                        <input type="email" id="contactEmail" maxlength="120"
+                            placeholder="correo@ejemplo.com">
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3 class="form-section__title">Trámite</h3>
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Tipo de trámite *</span>
+                        <select id="requestCategory" required>
+                            <option value="">Selecciona un tipo...</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Prioridad</span>
+                        <select id="requestPriority">
+                            <option value="normal">Normal</option>
+                            <option value="baja">Baja</option>
+                            <option value="alta">Alta</option>
+                            <option value="urgente">Urgente</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Fecha límite</span>
+                        <input type="date" id="requestDueDate">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Canal de recepción</span>
+                        <select id="requestChannel">
+                            <option value="ventanilla">Ventanilla</option>
+                            <option value="correo">Correo</option>
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="telefono">Teléfono</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Recibido por</span>
+                        <input type="text" id="requestReceivedBy" maxlength="100"
+                            placeholder="Quién recibió la solicitud">
+                    </label>
+
+                    <label class="form-field form-field--full">
+                        <span>Descripción *</span>
+                        <textarea id="requestDescription" maxlength="2000" rows="4"
+                            required placeholder="Describe la solicitud..."></textarea>
+                    </label>
+
+                    <div class="docs-hint" id="requestDocsHint" hidden></div>
+
+                    <div class="form-field form-field--full" id="requestDocsSection" hidden>
+                        <span>Documentos del expediente</span>
+                        <div class="docs-checklist" id="requestDocsChecklist"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3 class="form-section__title">Seguimiento</h3>
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Etapa</span>
+                        <select id="requestStatus">
+                            <option value="pendiente">Pendiente</option>
+                            <option value="proceso">En proceso</option>
+                            <option value="espera">En espera</option>
+                            <option value="culiacan">En Culiacán</option>
+                            <option value="resuelto">Lista para entregar</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Responsable</span>
+                        <input type="text" id="requestAssignee" maxlength="100"
+                            placeholder="Empleado responsable">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Suplente</span>
+                        <input type="text" id="requestBackupAssignee" maxlength="100"
+                            placeholder="Quién cubre si el responsable no está">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Área actual</span>
+                        <select id="requestArea">
+                            <option value="facultad">Facultad</option>
+                            <option value="culiacan">Culiacán</option>
+                            <option value="tesoreria">Tesorería</option>
+                            <option value="otra">Otra área</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Motivo de espera</span>
+                        <select id="requestWaitReason">
+                            <option value="">No aplica</option>
+                            <option value="documentos">Documentos del alumno</option>
+                            <option value="encargado">Revisión del encargado</option>
+                            <option value="culiacan">Aprobación de Culiacán</option>
+                            <option value="pago">Pago / tesorería</option>
+                            <option value="otra_area">Otra área</option>
+                            <option value="alumno">Alumno no localizado</option>
+                            <option value="otro">Otro motivo</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Próximo seguimiento</span>
+                        <input type="date" id="requestFollowUpDate">
+                    </label>
+
+                    <label class="form-field form-field--full">
+                        <span>Notas actuales</span>
+                        <textarea id="requestNotes" maxlength="3000" rows="3"
+                            placeholder="Observaciones del caso..."></textarea>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section" id="approvalSection" hidden>
+                <h3 class="form-section__title">Aprobación de Culiacán</h3>
+                <label class="form-field form-field--full checkbox-field">
+                    <input type="checkbox" id="requestApprovalRequired">
+                    <span>Requiere aprobación de Culiacán</span>
+                </label>
+
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Estado de aprobación</span>
+                        <select id="requestApprovalStatus">
+                            <option value="no_requiere">No requiere</option>
+                            <option value="pendiente">Pendiente de envío</option>
+                            <option value="enviada">Enviada a Culiacán</option>
+                            <option value="aprobada">Aprobada</option>
+                            <option value="rechazada">Rechazada</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Referencia / oficio</span>
+                        <input type="text" id="requestApprovalReference" maxlength="100"
+                            placeholder="Número de oficio o referencia">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Fecha de envío</span>
+                        <input type="date" id="requestApprovalSentAt">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Fecha de respuesta</span>
+                        <input type="date" id="requestApprovalRespondedAt">
+                    </label>
+
+                    <label class="form-field form-field--full">
+                        <span>Observaciones de Culiacán</span>
+                        <textarea id="requestApprovalNotes" maxlength="2000" rows="3"
+                            placeholder="Respuesta, motivo de rechazo o indicaciones..."></textarea>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3 class="form-section__title">Entrega y cierre</h3>
+                <div class="form-grid">
+                    <label class="form-field">
+                        <span>Estado de entrega</span>
+                        <select id="requestDeliveryStatus">
+                            <option value="pendiente">Pendiente</option>
+                            <option value="lista">Lista para entregar</option>
+                            <option value="entregada">Entregada</option>
+                            <option value="no_recogida">No recogida</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field">
+                        <span>Entregado a</span>
+                        <input type="text" id="requestDeliveredTo" maxlength="120"
+                            placeholder="Nombre de quien recibe">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Entregado por</span>
+                        <input type="text" id="requestDeliveredBy" maxlength="100"
+                            placeholder="Quién entrega">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Fecha de entrega</span>
+                        <input type="date" id="requestDeliveredAt">
+                    </label>
+
+                    <label class="form-field">
+                        <span>Motivo de cierre</span>
+                        <select id="requestCloseReason">
+                            <option value="">Sin definir</option>
+                            <option value="Entregada">Entregada</option>
+                            <option value="Cancelada">Cancelada</option>
+                            <option value="Rechazada">Rechazada</option>
+                            <option value="Cierre manual">Cierre manual</option>
+                            <option value="Otro">Otro</option>
+                        </select>
+                    </label>
+
+                    <label class="form-field form-field--full">
+                        <span>Notas de entrega</span>
+                        <textarea id="requestDeliveryNotes" maxlength="1500" rows="2"
+                            placeholder="Observaciones de la entrega..."></textarea>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <h3 class="form-section__title">Bitácora</h3>
+                <div class="history-list" id="requestHistory"></div>
+
                 <label class="form-field form-field--full">
-                    <span>Nombre del alumno *</span>
-                    <input type="text" id="studentName" maxlength="150" required
-                        placeholder="Nombre completo">
-                </label>
-
-                <label class="form-field">
-                    <span>Matrícula</span>
-                    <input type="text" id="studentEnrollment" maxlength="50"
-                        placeholder="Número de matrícula">
-                </label>
-
-                <label class="form-field">
-                    <span>Tipo de trámite *</span>
-                    <select id="requestCategory" required>
-                        <option value="">Selecciona un tipo...</option>
-                    </select>
-                </label>
-
-                <div class="docs-hint" id="requestDocsHint" hidden></div>
-
-                <label class="form-field form-field--full">
-                    <span>Descripción *</span>
-                    <textarea id="requestDescription" maxlength="2000" rows="4"
-                        required placeholder="Describe la solicitud..."></textarea>
-                </label>
-
-                <label class="form-field">
-                    <span>Responsable</span>
-                    <input type="text" id="requestAssignee" maxlength="100"
-                        placeholder="Empleado responsable">
-                </label>
-
-                <label class="form-field">
-                    <span>Prioridad</span>
-                    <select id="requestPriority">
-                        <option value="normal">Normal</option>
-                        <option value="baja">Baja</option>
-                        <option value="alta">Alta</option>
-                        <option value="urgente">Urgente</option>
-                    </select>
-                </label>
-
-                <label class="form-field">
-                    <span>Fecha límite</span>
-                    <input type="date" id="requestDueDate">
-                </label>
-
-                <label class="form-field">
-                    <span>Estado</span>
-                    <select id="requestStatus">
-                        <option value="pendiente">Pendiente</option>
-                        <option value="proceso">En proceso</option>
-                        <option value="espera">En espera</option>
-                        <option value="resuelto">Resuelto</option>
-                    </select>
-                </label>
-
-                <label class="form-field form-field--full">
-                    <span>Notas de seguimiento</span>
-                    <textarea id="requestNotes" maxlength="3000" rows="3"
-                        placeholder="Observaciones del caso..."></textarea>
+                    <span>Agregar comentario al historial</span>
+                    <textarea id="requestNewComment" maxlength="1000" rows="2"
+                        placeholder="Escribe una nota que quedará registrada con fecha y usuario..."></textarea>
                 </label>
             </div>
 
@@ -563,7 +869,7 @@
                     <button type="button" class="button button--danger"
                         id="deleteRequestBtn" hidden>Eliminar solicitud</button>
                     <button type="button" class="button button--secondary"
-                        id="closeRequestBtn" hidden>Cerrar solicitud</button>
+                        id="closeRequestBtn" hidden>Finalizar solicitud</button>
                 </div>
 
                 <div class="modal__footer-actions">
@@ -603,6 +909,30 @@
                     <span>Descripción</span>
                     <textarea id="tipoDescription" maxlength="300" rows="3"
                         placeholder="Describe cuándo aplica este trámite..."></textarea>
+                </label>
+
+                <label class="form-field">
+                    <span>Días de SLA</span>
+                    <input type="number" id="tipoSlaDays" min="1" max="60" value="3">
+                </label>
+
+                <label class="form-field">
+                    <span>Área que aprueba</span>
+                    <select id="tipoApprovalArea">
+                        <option value="culiacan">Culiacán</option>
+                        <option value="facultad">Facultad</option>
+                        <option value="otra">Otra área</option>
+                    </select>
+                </label>
+
+                <label class="form-field form-field--full checkbox-field">
+                    <input type="checkbox" id="tipoRequiresApproval">
+                    <span>¿Requiere aprobación de Culiacán? <small>Marca este trámite si la solicitud debe enviarse a Culiacán para su autorización.</small></span>
+                </label>
+
+                <label class="form-field form-field--full checkbox-field">
+                    <input type="checkbox" id="tipoActive" checked>
+                    <span>Activo para nuevas solicitudes <small>Si lo desactivas, seguirá visible en el historial pero no aparecerá al crear solicitudes.</small></span>
                 </label>
 
                 <label class="form-field form-field--full checkbox-field">
@@ -646,6 +976,7 @@
     <script src="js/kanban.js" defer></script>
     <script src="js/views.js" defer></script>
     <script src="js/excel.js" defer></script>
+    <script src="js/backup.js" defer></script>
     <script src="js/app.js" defer></script>
 </body>
 </html>

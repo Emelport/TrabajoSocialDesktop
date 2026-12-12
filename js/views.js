@@ -5,15 +5,24 @@ window.Views = (() => {
         $,
         priorities,
         statuses,
+        waitReasons,
+        approvalStatuses,
         escapeHTML,
         formatDate,
-        isOverdue
+        isOverdue,
+        documentsProgress,
+        waitReasonLabel,
+        approvalLabel
     } = window.AppUtils;
+
+    const statusKeys = [...Object.keys(statuses), "cerrada"];
+
+    function statusLabel(key) {
+        return key === "cerrada" ? "Finalizada" : (statuses[key] || key);
+    }
 
     /* ---------------- Listado en tabla ---------------- */
 
-    /* Sustituye el chip de estado por un <select> para cambiarlo
-     * sin abrir el modal: solo hace falta hacer clic en la celda. */
     function startStatusEdit(cell, request, closed) {
         if (cell.querySelector("select")) return;
 
@@ -36,9 +45,6 @@ window.Views = (() => {
         });
 
         select.value = closed ? "cerrada" : request.status;
-
-        // data-status pinta el selector con el mismo color del chip
-        // de la tabla y de las opciones del desplegable.
         select.dataset.status = select.value;
 
         cell.replaceChildren(select);
@@ -64,6 +70,54 @@ window.Views = (() => {
         });
     }
 
+    function docsCell(request) {
+        const progress = documentsProgress(request.documents);
+
+        if (progress.total === 0) {
+            return `<span class="data-table__muted">—</span>`;
+        }
+
+        const names = (request.documents || [])
+            .map(doc => `${doc.received ? "✓" : "○"} ${doc.name}`)
+            .join("\n");
+
+        return `
+            <span class="docs-summary ${progress.complete ? "docs-summary--complete" : "docs-summary--pending"}"
+                title="${escapeHTML(names)}">
+                ${progress.received}/${progress.total}
+            </span>
+        `;
+    }
+
+    function approvalCell(request) {
+        if (!request.approval?.required) {
+            return `<span class="data-table__muted">—</span>`;
+        }
+
+        return `
+            <span class="approval-chip approval-chip--${escapeHTML(request.approval.status)}">
+                ${escapeHTML(approvalLabel(request.approval.status))}
+            </span>
+        `;
+    }
+
+    function followUpCell(request) {
+        if (!request.followUpDate && !request.waitReason) {
+            return `<span class="data-table__muted">—</span>`;
+        }
+
+        const reason = request.waitReason
+            ? `<span class="data-table__sub">${escapeHTML(waitReasonLabel(request.waitReason))}</span>`
+            : "";
+
+        return `
+            <div class="data-table__clip">
+                <span>${escapeHTML(formatDate(request.followUpDate))}</span>
+                ${reason}
+            </div>
+        `;
+    }
+
     function renderTable(requests, options = {}) {
         const body = $(options.body || "#solicitudesTableBody");
         const empty = $(options.empty || "#solicitudesEmpty");
@@ -78,13 +132,13 @@ window.Views = (() => {
 
         requests.forEach(request => {
             const row = document.createElement("tr");
-            const overdue = isOverdue(request.dueDate, request.status);
+            const overdue = isOverdue(request.dueDate, request.closed);
             const closed = Boolean(request.closed);
 
             const stateChip = closed
                 ? `<span class="status-chip status-chip--cerrada">Finalizada</span>`
                 : `<span class="status-chip status-chip--${escapeHTML(request.status)}">
-                        ${escapeHTML(statuses[request.status] || request.status)}
+                        ${escapeHTML(statusLabel(request.status))}
                    </span>`;
             const toggleButton = closed
                 ? `<button type="button" class="button button--secondary button--sm"
@@ -93,7 +147,7 @@ window.Views = (() => {
                    </button>`
                 : `<button type="button" class="button button--secondary button--sm"
                         data-close-id="${escapeHTML(request.id)}">
-                        Cerrar
+                        Finalizar
                    </button>`;
 
             row.innerHTML = `
@@ -103,7 +157,8 @@ window.Views = (() => {
                     </span>
                 </td>
                 <td>
-                    <div class="data-table__clip">
+                    <div class="data-table__clip"
+                        title="${escapeHTML(request.studentName)} · ${escapeHTML(request.studentEnrollment || "Sin matrícula")}">
                         <strong>${escapeHTML(request.studentName)}</strong>
                         <span class="data-table__sub">
                             ${escapeHTML(request.studentEnrollment || "Sin matrícula")}
@@ -111,10 +166,12 @@ window.Views = (() => {
                     </div>
                 </td>
                 <td>
-                    <div class="data-table__clip">
+                    <div class="data-table__clip"
+                        title="${escapeHTML(window.Tipos.nameOf(request.category))}">
                         ${escapeHTML(window.Tipos.nameOf(request.category))}
                     </div>
                 </td>
+                <td>${docsCell(request)}</td>
                 <td>
                     <span class="priority-badge priority-badge--${escapeHTML(request.priority)}">
                         ${escapeHTML(priorities[request.priority] || "Normal")}
@@ -122,14 +179,19 @@ window.Views = (() => {
                 </td>
                 <td class="data-table__status"
                     data-status-for="${escapeHTML(request.id)}"
-                    title="Clic para cambiar el estado">
+                    tabindex="0"
+                    role="button"
+                    title="Clic o Enter para cambiar el estado">
                     ${stateChip}
                 </td>
+                <td>${approvalCell(request)}</td>
                 <td>
-                    <div class="data-table__clip">
+                    <div class="data-table__clip"
+                        title="${escapeHTML(request.assignee || "Sin responsable")}">
                         ${escapeHTML(request.assignee || "Sin responsable")}
                     </div>
                 </td>
+                <td>${followUpCell(request)}</td>
                 <td class="${overdue && !closed ? "data-table__overdue" : ""}">
                     ${escapeHTML(formatDate(request.dueDate))}
                 </td>
@@ -155,6 +217,13 @@ window.Views = (() => {
             if (statusCell) {
                 statusCell.addEventListener("click", () => {
                     startStatusEdit(statusCell, request, closed);
+                });
+
+                statusCell.addEventListener("keydown", event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        startStatusEdit(statusCell, request, closed);
+                    }
                 });
             }
 
@@ -195,9 +264,13 @@ window.Views = (() => {
                 ? Math.round((count / total) * 100)
                 : 0;
 
-            const byStatus = Object.keys(statuses).map(status => ({
+            const byStatus = statusKeys.map(status => ({
                 status,
-                count: items.filter(item => item.status === status).length
+                count: status === "cerrada"
+                    ? items.filter(item => item.closed).length
+                    : items.filter(item =>
+                        !item.closed && item.status === status
+                    ).length
             }));
 
             const segments = count
@@ -214,7 +287,7 @@ window.Views = (() => {
                 .map(entry => `
                     <span>
                         <i class="catalog-card__dot catalog-card__dot--${entry.status}"></i>
-                        ${escapeHTML(statuses[entry.status])}: ${entry.count}
+                        ${escapeHTML(statusLabel(entry.status))}: ${entry.count}
                     </span>
                 `).join("");
 
@@ -264,6 +337,108 @@ window.Views = (() => {
         });
     }
 
+    /* ---------------- Atención de hoy ---------------- */
+
+    function renderAttention() {
+        const grid = $("#attentionGrid");
+
+        if (!grid) return;
+
+        const attention = window.Solicitudes.getAttention();
+        const groups = [
+            {
+                key: "followUps",
+                title: "Seguimientos de hoy",
+                description: "Casos que ya toca revisar o recontactar.",
+                icon: "⏰",
+                items: attention.followUps,
+                meta: item => item.followUpDate
+                    ? `Seguimiento: ${formatDate(item.followUpDate)}`
+                    : waitReasonLabel(item.waitReason)
+            },
+            {
+                key: "overdue",
+                title: "Vencidas",
+                description: "Fuera de la fecha límite comprometida.",
+                icon: "⚠",
+                items: attention.overdue,
+                meta: item => item.dueDate
+                    ? `Venció: ${formatDate(item.dueDate)}`
+                    : ""
+            },
+            {
+                key: "culiacan",
+                title: "En Culiacán",
+                description: "Solicitudes esperando aprobación externa.",
+                icon: "➜",
+                items: attention.culiacan,
+                meta: item => item.approval?.sentAt
+                    ? `Enviada: ${formatDate(item.approval.sentAt)}`
+                    : approvalLabel(item.approval?.status)
+            },
+            {
+                key: "ready",
+                title: "Listas para entregar",
+                description: "Trámites concluidos esperando al alumno.",
+                icon: "✓",
+                items: attention.ready,
+                meta: item => item.delivery?.readyAt
+                    ? `Lista desde: ${formatDate(String(item.delivery.readyAt).slice(0, 10))}`
+                    : ""
+            },
+            {
+                key: "unassigned",
+                title: "Sin responsable",
+                description: "Casos que todavía no tienen a quién asignarse.",
+                icon: "👤",
+                items: attention.unassigned,
+                meta: item => statusLabel(item.status)
+            }
+        ];
+
+        grid.replaceChildren();
+
+        groups.forEach(group => {
+            const card = document.createElement("article");
+            card.className = "attention-card";
+
+            const items = group.items.slice(0, 5).map(item => `
+                <button type="button" class="attention-item"
+                    data-attention-id="${escapeHTML(item.id)}">
+                    <span class="attention-item__title">
+                        ${escapeHTML(item.studentName)}
+                    </span>
+                    <span class="attention-item__meta">
+                        ${escapeHTML(item.folio)} · ${escapeHTML(group.meta(item))}
+                    </span>
+                </button>
+            `).join("");
+
+            card.innerHTML = `
+                <div class="attention-card__head">
+                    <span class="attention-card__icon">${group.icon}</span>
+                    <span class="attention-card__count">${group.items.length}</span>
+                </div>
+                <h3>${escapeHTML(group.title)}</h3>
+                <p>${escapeHTML(group.description)}</p>
+                <div class="attention-card__list">
+                    ${items || `<span class="attention-card__empty">Sin pendientes.</span>`}
+                </div>
+                ${group.items.length > 5
+                    ? `<span class="attention-card__more">y ${group.items.length - 5} más</span>`
+                    : ""}
+            `;
+
+            card.querySelectorAll("[data-attention-id]").forEach(button => {
+                button.addEventListener("click", () => {
+                    window.App.openEditModal(button.dataset.attentionId);
+                });
+            });
+
+            grid.appendChild(card);
+        });
+    }
+
     /* ---------------- Reportes ---------------- */
 
     function renderReports() {
@@ -274,13 +449,9 @@ window.Views = (() => {
 
         const requests = window.Solicitudes.getAll();
         const total = requests.length;
+        const stats = window.Solicitudes.getStats(requests);
+        const active = stats.active;
         const denominator = total || 1;
-
-        const overdue = requests.filter(request =>
-            isOverdue(request.dueDate, request.status)
-        ).length;
-
-        const closed = requests.filter(request => request.closed).length;
 
         const closeTimes = requests
             .filter(request => request.closed && request.closedAt && request.createdAt)
@@ -302,20 +473,44 @@ window.Views = (() => {
                 {
                     label: "Total de solicitudes",
                     icon: "▤",
-                    value: String(total),
+                    value: String(stats.total),
                     description: "Expedientes registrados"
                 },
                 {
-                    label: "Vencidas",
-                    icon: "⚠",
-                    value: String(overdue),
-                    description: "Fuera de su fecha límite"
+                    label: "Activas",
+                    icon: "◷",
+                    value: String(active),
+                    description: "Sin finalizar"
+                },
+                {
+                    label: "En espera",
+                    icon: "⏸",
+                    value: String(stats.waiting),
+                    description: "Documentos, encargado u otra área"
+                },
+                {
+                    label: "En Culiacán",
+                    icon: "➜",
+                    value: String(stats.culiacan),
+                    description: "Aprobación externa"
+                },
+                {
+                    label: "Listas para entregar",
+                    icon: "✓",
+                    value: String(stats.ready),
+                    description: "Trámite concluido, falta entrega"
                 },
                 {
                     label: "Finalizadas",
                     icon: "🗄",
-                    value: String(closed),
-                    description: "Casos finalizados y cerrados"
+                    value: String(stats.closed),
+                    description: "Cerradas o entregadas"
+                },
+                {
+                    label: "Vencidas",
+                    icon: "⚠",
+                    value: String(stats.overdue),
+                    description: "Fuera de su fecha límite"
                 },
                 {
                     label: "Cierre promedio",
@@ -326,10 +521,14 @@ window.Views = (() => {
             ].forEach(item => kpis.appendChild(buildStatCard(item)));
         }
 
-        const byStatus = Object.keys(statuses).map(key => ({
+        const byStatus = statusKeys.map(key => ({
             key,
-            label: statuses[key],
-            count: requests.filter(item => item.status === key).length
+            label: statusLabel(key),
+            count: key === "cerrada"
+                ? requests.filter(item => item.closed).length
+                : requests.filter(item =>
+                    !item.closed && item.status === key
+                ).length
         }));
 
         const byPriority = Object.keys(priorities).map(key => ({
@@ -354,10 +553,37 @@ window.Views = (() => {
             .map(([label, count]) => ({ key: label, label, count }))
             .sort((a, b) => b.count - a.count);
 
+        const approvalRequests = requests.filter(item =>
+            Boolean(item.approval?.required)
+        );
+
+        const byApproval = Object.keys(approvalStatuses)
+            .filter(key => key !== "no_requiere")
+            .map(key => ({
+                key,
+                label: approvalStatuses[key],
+                count: approvalRequests.filter(item =>
+                    item.approval?.status === key
+                ).length
+            }));
+
+        const waitingRequests = requests.filter(item =>
+            !item.closed &&
+            (item.status === "espera" || item.status === "culiacan")
+        );
+
+        const byWaitReason = Object.keys(waitReasons).map(key => ({
+            key,
+            label: waitReasons[key],
+            count: waitingRequests.filter(item =>
+                item.waitReason === key
+            ).length
+        }));
+
         grid.replaceChildren();
 
         grid.appendChild(
-            buildBarChart("Solicitudes por estado", byStatus, denominator, "status")
+            buildBarChart("Solicitudes por etapa", byStatus, denominator, "status")
         );
         grid.appendChild(
             buildBarChart("Solicitudes por prioridad", byPriority, denominator, "priority")
@@ -367,6 +593,22 @@ window.Views = (() => {
         );
         grid.appendChild(
             buildBarChart("Solicitudes por responsable", byAssignee, denominator, null)
+        );
+        grid.appendChild(
+            buildBarChart(
+                "Solicitudes por aprobación",
+                byApproval,
+                approvalRequests.length || 1,
+                "approval"
+            )
+        );
+        grid.appendChild(
+            buildBarChart(
+                "Motivos de espera",
+                byWaitReason,
+                waitingRequests.length || 1,
+                "wait"
+            )
         );
     }
 
@@ -393,8 +635,6 @@ window.Views = (() => {
         const rows = items.map(item => {
             const percent = Math.round((item.count / total) * 100);
 
-            // Sin "type" la barra usa el color primario por defecto
-            // (útil para valores libres como nombres de responsables).
             const fillClass = type
                 ? `bar__fill bar__fill--${type}-${escapeHTML(item.key)}`
                 : "bar__fill";
@@ -458,6 +698,7 @@ window.Views = (() => {
         renderTable,
         renderPagination,
         renderCatalog,
+        renderAttention,
         renderReports
     };
 })();

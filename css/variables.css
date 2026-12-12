@@ -28,7 +28,15 @@
     --color-pending: #e5a12b;
     --color-progress: #1b68ab;
     --color-waiting: #9366d8;
+    --color-culiacan: #0f766e;
     --color-resolved: #23a477;
+    --color-closed: #b89d2b;
+
+    /* Aprobación Culiacán */
+    --color-approval-pending: #d97706;
+    --color-approval-sent: #0f766e;
+    --color-approval-approved: #16865d;
+    --color-approval-rejected: #d92d20;
 
     /* Prioridades */
     --color-urgent: #d92d20;
