@@ -74,7 +74,7 @@
                         <span>Sin conexión a servidor</span>
                     </div>
                 </div>
-                <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.2</span>
+                <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.3</span>
                 <div class="sidebar__backup">
                     <button type="button" class="sidebar__backup-btn" id="backupBtn"
                         title="Descargar un respaldo de los datos">
@@ -90,43 +90,47 @@
         </aside>
 
         <main class="main" id="inicio">
-            <header class="topbar">
-                <div class="topbar__left">
-                    <button type="button" class="icon-button" id="menuToggle"
-                        aria-label="Mostrar u ocultar menú">☰</button>
-                    <div class="breadcrumb">
-                        <span>Trabajo Social</span> / <strong id="breadcrumbSection">Inicio</strong>
+            <header class="app-header" aria-label="Encabezado institucional">
+                <div class="app-header__logo app-header__logo--left">
+                    <img src="assets/aguila.png" alt="Escudo UAS">
+                </div>
+
+                <div class="app-header__center">
+                    <div class="app-header__utility">
+                        <div class="app-header__utility-left">
+                            <button type="button" class="icon-button" id="menuToggle"
+                                aria-label="Mostrar u ocultar menú">☰</button>
+                            <div class="breadcrumb">
+                                <span>Estás en:</span> <strong id="breadcrumbSection">Inicio</strong>
+                            </div>
+                        </div>
+
+                        <div class="app-header__utility-right">
+                            <span class="app-header__date" id="currentDate"></span>
+                            <div class="user-profile">
+                                <div class="user-profile__avatar">TS</div>
+                                <div class="user-profile__info">
+                                    <strong>Personal administrativo</strong>
+                                    <span>Control Escolar</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="app-header__titles">
+                        <span class="app-header__title">Trabajo Social</span>
+                        <span class="app-header__subtitle">Departamento de Control Escolar</span>
+                        <span class="app-header__university">Universidad Autónoma de Sinaloa</span>
                     </div>
                 </div>
 
-                <div class="topbar__right">
-                    <span class="topbar__date" id="currentDate"></span>
-                    <div class="user-profile">
-                        <div class="user-profile__avatar">TS</div>
-                        <div class="user-profile__info">
-                            <strong>Personal administrativo</strong>
-                            <span>Control Escolar</span>
-                        </div>
-                    </div>
+                <div class="app-header__logo app-header__logo--right">
+                    <img src="assets/Logo_vision_de_futuro_2025.png" alt="Visión de Futuro 2025">
                 </div>
             </header>
 
             <!-- ==================== VISTA: DASHBOARD ==================== -->
             <section class="view" id="view-dashboard">
-                <header class="uas-header">
-                    <div class="uas-header__logo uas-header__logo--left">
-                        <img src="assets/aguila.png" alt="Escudo UAS">
-                    </div>
-                    <div class="uas-header__titles">
-                        <h1 class="uas-header__titulo">Trabajo Social</h1>
-                        <span class="uas-header__subtitulo">Departamento de Control Escolar</span>
-                        <span class="uas-header__universidad">Universidad Autónoma de Sinaloa</span>
-                    </div>
-                    <div class="uas-header__logo uas-header__logo--right">
-                        <img src="assets/Logo_vision_de_futuro_2025.png" alt="Visión de Futuro 2025">
-                    </div>
-                </header>
-
                 <div class="page-header">
                     <div>
                         <span class="eyebrow">CENTRO DE OPERACIONES</span>
