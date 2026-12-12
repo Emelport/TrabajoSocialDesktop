@@ -13,6 +13,11 @@
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     transition: all var(--transition);
+    cursor: pointer;
+}
+
+.button:active {
+    transform: translateY(1px) scale(0.98);
 }
 
 .button--primary {

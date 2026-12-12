@@ -11,10 +11,10 @@
     --uas-gradient-inferior: linear-gradient(90deg, rgba(0, 59, 126, 1) 0%, rgba(27, 104, 171, 1) 48%, rgba(29, 112, 184, 1) 100%);
     --uas-gradient-superior: linear-gradient(90deg, rgba(33, 105, 172, 1) 0%, rgba(22, 70, 134, 1) 56%, rgba(22, 70, 134, 1) 100%);
 
-    /* Colores principales */
-    --color-primary: #003b8e;
-    --color-primary-dark: #002a63;
-    --color-primary-light: #e8f0fa;
+    /* Colores principales (Azul institucional claro y fresco) */
+    --color-primary: #1b68ab;
+    --color-primary-dark: #14548f;
+    --color-primary-light: #eaf2fc;
 
     --color-background: #f5f7fb;
     --color-surface: #ffffff;
@@ -71,6 +71,6 @@
     --shadow-md: 0 8px 24px rgba(26, 39, 68, 0.08);
     --shadow-modal: 0 20px 60px rgba(20, 32, 55, 0.20);
 
-    /* Transiciones */
-    --transition: 0.2s ease;
+    /* Transiciones fluidas */
+    --transition: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
