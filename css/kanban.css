@@ -2,7 +2,7 @@
 
 .kanban-board {
     display: grid;
-    grid-template-columns: repeat(5, minmax(205px, 1fr));
+    grid-template-columns: repeat(5, minmax(195px, 1fr));
     align-items: start;
     gap: 16px;
     padding-bottom: 8px;
@@ -13,7 +13,8 @@
 
 /* Con la columna de finalizadas visible */
 .kanban-board--six {
-    grid-template-columns: repeat(6, minmax(165px, 1fr));
+    grid-template-columns: repeat(6, minmax(160px, 1fr));
+    gap: 14px;
 }
 
 .kanban-column {

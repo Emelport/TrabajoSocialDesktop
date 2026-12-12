@@ -30,35 +30,61 @@
                 </div>
             </div>
 
+            <button type="button" class="sidebar__new js-new-request">
+                <span aria-hidden="true">+</span>
+                Nueva solicitud
+            </button>
+
             <nav class="sidebar__nav" aria-label="Navegación principal">
                 <span class="sidebar__label">GENERAL</span>
-                <a href="#/dashboard" data-view="dashboard" class="nav-item nav-item--active">⌂ Inicio</a>
-                <a href="#/tablero" data-view="tablero" class="nav-item">▦ Tablero Kanban</a>
+                <a href="#/dashboard" data-view="dashboard" class="nav-item nav-item--active">
+                    <span class="nav-item__icon" aria-hidden="true">⌂</span>
+                    <span>Inicio</span>
+                </a>
+                <a href="#/tablero" data-view="tablero" class="nav-item">
+                    <span class="nav-item__icon" aria-hidden="true">▦</span>
+                    <span>Tablero Kanban</span>
+                </a>
                 <a href="#/solicitudes" data-view="solicitudes" class="nav-item">
-                    ☷ Solicitudes <span class="nav-item__badge" id="navTotal">0</span>
+                    <span class="nav-item__icon" aria-hidden="true">☷</span>
+                    <span>Solicitudes</span>
+                    <span class="nav-item__badge" id="navTotal">0</span>
                 </a>
 
                 <span class="sidebar__label">CATÁLOGOS</span>
-                <a href="#/resumen" data-view="resumen" class="nav-item">▣ Resumen</a>
-                <a href="#/categorias" data-view="categorias" class="nav-item">◫ Tipos de trámite</a>
-                <a href="#/reportes" data-view="reportes" class="nav-item">▤ Reportes</a>
+                <a href="#/resumen" data-view="resumen" class="nav-item">
+                    <span class="nav-item__icon" aria-hidden="true">▣</span>
+                    <span>Resumen</span>
+                </a>
+                <a href="#/categorias" data-view="categorias" class="nav-item">
+                    <span class="nav-item__icon" aria-hidden="true">◫</span>
+                    <span>Tipos de trámite</span>
+                </a>
+                <a href="#/reportes" data-view="reportes" class="nav-item">
+                    <span class="nav-item__icon" aria-hidden="true">▤</span>
+                    <span>Reportes</span>
+                </a>
             </nav>
 
             <div class="sidebar__footer">
-                <div class="sidebar__status"></div>
-                <div>
-                    <strong>Modo local</strong>
-                    <span>Sin conexión a servidor</span>
-                    <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.1</span>
-                    <div class="sidebar__backup">
-                        <button type="button" class="sidebar__backup-btn" id="backupBtn">
-                            Respaldar datos
-                        </button>
-                        <button type="button" class="sidebar__backup-btn" id="restoreBtn">
-                            Restaurar respaldo
-                        </button>
-                        <input type="file" id="restoreInput" accept="application/json,.json" hidden>
+                <div class="sidebar__status-row">
+                    <span class="sidebar__status"></span>
+                    <div class="sidebar__status-text">
+                        <strong>Modo local</strong>
+                        <span>Sin conexión a servidor</span>
                     </div>
+                </div>
+                <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.2</span>
+                <div class="sidebar__backup">
+                    <button type="button" class="sidebar__backup-btn" id="backupBtn"
+                        title="Descargar un respaldo de los datos">
+                        ⤓ Respaldar
+                    </button>
+                    <button type="button" class="sidebar__backup-btn" id="restoreBtn"
+                        title="Restaurar un respaldo guardado">
+                        ⤒ Restaurar
+                    </button>
+                    <input type="file" id="restoreInput" accept="application/json,.json" hidden>
                 </div>
             </div>
         </aside>
@@ -113,78 +139,54 @@
                 </div>
 
             <section class="stats-grid" aria-label="Resumen de solicitudes">
-                <article class="stat-card">
+                <article class="stat-card stat-card--total">
                     <div class="stat-card__top"><span>Total de solicitudes</span><span>▤</span></div>
                     <strong id="statTotal">0</strong>
                     <span class="stat-card__description">Solicitudes registradas</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--pending">
                     <div class="stat-card__top"><span>Pendientes</span><span>◷</span></div>
                     <strong id="statPending">0</strong>
                     <span class="stat-card__description">Por atender</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--progress">
                     <div class="stat-card__top"><span>En proceso</span><span>↻</span></div>
                     <strong id="statProgress">0</strong>
                     <span class="stat-card__description">En revisión</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--waiting">
                     <div class="stat-card__top"><span>En espera</span><span>⏸</span></div>
                     <strong id="statWaiting">0</strong>
                     <span class="stat-card__description">Documentos, encargado u otra área</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--culiacan">
                     <div class="stat-card__top"><span>En Culiacán</span><span>➜</span></div>
                     <strong id="statCuliacan">0</strong>
                     <span class="stat-card__description">Esperando aprobación externa</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--resolved">
                     <div class="stat-card__top"><span>Listas para entregar</span><span>✓</span></div>
                     <strong id="statResolved">0</strong>
                     <span class="stat-card__description">Trámite concluido, falta entrega</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--closed">
                     <div class="stat-card__top"><span>Finalizadas</span><span>🗄</span></div>
                     <strong id="statClosed">0</strong>
                     <span class="stat-card__description">Entregadas, canceladas o rechazadas</span>
                 </article>
 
-                <article class="stat-card">
+                <article class="stat-card stat-card--overdue">
                     <div class="stat-card__top"><span>Vencidas</span><span>⚠</span></div>
                     <strong id="statOverdue">0</strong>
                     <span class="stat-card__description">Fuera de fecha límite</span>
                 </article>
             </section>
-
-                <section class="quick-access" aria-label="Accesos rápidos">
-                    <a href="#/tablero" class="quick-card">
-                        <span class="quick-card__icon">▦</span>
-                        <div>
-                            <strong>Tablero Kanban</strong>
-                            <span>Organiza las solicitudes por estado</span>
-                        </div>
-                    </a>
-                    <a href="#/solicitudes" class="quick-card">
-                        <span class="quick-card__icon">☷</span>
-                        <div>
-                            <strong>Listado de solicitudes</strong>
-                            <span>Consulta y edita cada caso</span>
-                        </div>
-                    </a>
-                    <a href="#/reportes" class="quick-card">
-                        <span class="quick-card__icon">▤</span>
-                        <div>
-                            <strong>Reportes</strong>
-                            <span>Resumen por estado y trámite</span>
-                        </div>
-                    </a>
-                </section>
 
                 <section class="attention" aria-label="Atención de hoy">
                     <div class="attention__header">

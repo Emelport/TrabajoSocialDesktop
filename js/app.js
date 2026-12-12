@@ -16,7 +16,7 @@ window.App = (() => {
         getCurrentUser
     } = window.AppUtils;
 
-    const APP_BUILD = "2026-12-12.1";
+    const APP_BUILD = "2026-12-12.2";
 
     /* ---------------- Utilidades defensivas ---------------- */
 

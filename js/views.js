@@ -402,7 +402,7 @@ window.Views = (() => {
             const card = document.createElement("article");
             card.className = "attention-card";
 
-            const items = group.items.slice(0, 5).map(item => `
+            const items = group.items.slice(0, 2).map(item => `
                 <button type="button" class="attention-item"
                     data-attention-id="${escapeHTML(item.id)}">
                     <span class="attention-item__title">
@@ -425,7 +425,7 @@ window.Views = (() => {
                     ${items || `<span class="attention-card__empty">Sin pendientes.</span>`}
                 </div>
                 ${group.items.length > 5
-                    ? `<span class="attention-card__more">y ${group.items.length - 5} más</span>`
+                    ? `<span class="attention-card__more">y ${group.items.length - 2} más</span>`
                     : ""}
             `;
 
