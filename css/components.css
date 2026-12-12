@@ -106,19 +106,20 @@
 /* Barra de herramientas y filtros */
 
 .toolbar {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 22px;
+    gap: 8px;
+    margin-bottom: 16px;
 }
 
 .search-box {
     display: flex;
     align-items: center;
     gap: 9px;
-    flex: 1 1 250px;
-    min-width: 180px;
+    flex: 1 1 150px;
+    min-width: 150px;
     min-height: 42px;
     padding: 0 12px;
     color: var(--color-text-secondary);
@@ -133,12 +134,13 @@
 
 .search-box input {
     width: 100%;
+    min-width: 0;
     padding: 9px 0;
     color: var(--color-text);
     background: transparent;
     border: 0;
     outline: none;
-    font-size: 12px;
+    font-size: 11.5px;
 }
 
 .search-box:focus-within {
@@ -147,7 +149,7 @@
 }
 
 .toolbar select {
-    min-width: 155px;
+    min-width: 140px;
     min-height: 42px;
     padding: 0 30px 0 11px;
     color: #526078;
@@ -158,8 +160,136 @@
     cursor: pointer;
 }
 
+.toolbar > select {
+    width: 150px;
+    min-width: 150px;
+    padding: 0 22px 0 10px;
+    font-size: 11.5px;
+}
+
+@media (min-width: 601px) {
+    .toolbar > .toolbar__select--wide {
+        width: 180px;
+        min-width: 180px;
+    }
+}
+
 .toolbar select:focus {
     border-color: var(--color-primary);
+}
+
+/* Filtros secundarios en un desplegable para no partir la barra */
+.filter-menu {
+    position: static;
+}
+
+.filter-menu__toggle {
+    min-height: 42px;
+    padding: 0 12px;
+    gap: 7px;
+    list-style: none;
+    user-select: none;
+}
+
+.filter-menu__toggle::-webkit-details-marker {
+    display: none;
+}
+
+.filter-menu__toggle::marker {
+    content: "";
+}
+
+.filter-menu__toggle::after {
+    content: "▾";
+    margin-left: 1px;
+    font-size: 9px;
+    opacity: 0.65;
+    transition: transform var(--transition);
+}
+
+.filter-menu[open] .filter-menu__toggle::after {
+    transform: rotate(180deg);
+}
+
+.filter-menu__icon {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.filter-menu__badge[hidden] {
+    display: none;
+}
+
+.filter-menu__badge {
+    display: inline-grid;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    place-items: center;
+    color: #ffffff;
+    background: var(--color-primary);
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.filter-menu[open] .filter-menu__toggle,
+.filter-menu--active .filter-menu__toggle {
+    color: var(--color-primary);
+    background: var(--color-primary-light);
+    border-color: var(--color-primary);
+}
+
+.filter-menu__panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: min(680px, 100%);
+    padding: 14px;
+    background: #ffffff;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.filter-field > span {
+    color: #526078;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+}
+
+.filter-field select {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 0 26px 0 10px;
+    font-size: 11.5px;
+}
+
+.filter-menu__footer {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 3px;
+    border-top: 1px solid var(--color-border);
+}
+
+.filter-menu__footer .button {
+    min-height: 36px;
+    padding: 7px 12px;
 }
 
 /* Campos de formulario */
@@ -570,6 +700,23 @@
         min-height: 42px;
     }
 
+    .filter-menu {
+        grid-column: 1 / -1;
+    }
+
+    .filter-menu__toggle {
+        width: 100%;
+    }
+
+    .filter-menu__panel {
+        position: static;
+        width: 100%;
+        margin-top: 6px;
+        padding: 12px;
+        grid-template-columns: 1fr;
+        box-shadow: none;
+    }
+
     .toolbar select,
     .toolbar .button {
         width: 100%;
@@ -579,6 +726,19 @@
     .toolbar select {
         padding: 0 24px 0 9px;
         font-size: 11px;
+    }
+
+    .filter-field select {
+        padding: 0 24px 0 9px;
+        font-size: 11px;
+    }
+
+    .filter-menu__footer .button {
+        width: 100%;
+    }
+
+    .toolbar > #exportExcelBtn {
+        grid-column: 1 / -1;
     }
 
     .toolbar .toggle-closed {

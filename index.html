@@ -74,7 +74,7 @@
                         <span>Sin conexión a servidor</span>
                     </div>
                 </div>
-                <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.3</span>
+                <span class="sidebar__version" id="appVersion">Interfaz v2026-12-12.4</span>
                 <div class="sidebar__backup">
                     <button type="button" class="sidebar__backup-btn" id="backupBtn"
                         title="Descargar un respaldo de los datos">
@@ -218,7 +218,8 @@
                     <label class="search-box">
                         <span>⌕</span>
                         <input type="search" id="searchInput"
-                            placeholder="Buscar alumno, matrícula o folio..." autocomplete="off">
+                            placeholder="Buscar alumno o folio"
+                            title="Buscar por alumno, matrícula o folio" autocomplete="off">
                     </label>
 
                     <select id="filterCategory" aria-label="Filtrar por trámite">
@@ -231,33 +232,55 @@
                         <option value="otro">Otros trámites</option>
                     </select>
 
-                    <select id="filterPriority" aria-label="Filtrar por prioridad">
-                        <option value="">Todas las prioridades</option>
+                    <select id="filterPriority" class="toolbar__select--wide"
+                        aria-label="Filtrar por prioridad">
+                        <option value="">Cualquier prioridad</option>
                         <option value="urgente">Urgente</option>
                         <option value="alta">Alta</option>
                         <option value="normal">Normal</option>
                         <option value="baja">Baja</option>
                     </select>
 
-                    <select id="filterApproval" aria-label="Filtrar por aprobación">
-                        <option value="">Todas las aprobaciones</option>
-                        <option value="requiere">Requiere aprobación</option>
-                        <option value="pendiente">Pendiente de envío</option>
-                        <option value="enviada">Enviada a Culiacán</option>
-                        <option value="aprobada">Aprobada</option>
-                        <option value="rechazada">Rechazada</option>
-                    </select>
+                    <details class="filter-menu" id="boardFilterMenu">
+                        <summary class="button button--secondary filter-menu__toggle">
+                            <span class="filter-menu__icon" aria-hidden="true">⚙</span>
+                            Más filtros
+                            <span class="filter-menu__badge" id="boardFilterCount" hidden>0</span>
+                        </summary>
 
-                    <select id="filterWaitReason" aria-label="Filtrar por motivo de espera">
-                        <option value="">Todos los motivos</option>
-                        <option value="documentos">Documentos del alumno</option>
-                        <option value="encargado">Revisión del encargado</option>
-                        <option value="culiacan">Aprobación de Culiacán</option>
-                        <option value="pago">Pago / tesorería</option>
-                        <option value="otra_area">Otra área</option>
-                        <option value="alumno">Alumno no localizado</option>
-                        <option value="otro">Otro motivo</option>
-                    </select>
+                        <div class="filter-menu__panel">
+                            <label class="filter-field">
+                                <span>Aprobación</span>
+                                <select id="filterApproval">
+                                    <option value="">Todas las aprobaciones</option>
+                                    <option value="requiere">Requiere aprobación</option>
+                                    <option value="pendiente">Pendiente de envío</option>
+                                    <option value="enviada">Enviada a Culiacán</option>
+                                    <option value="aprobada">Aprobada</option>
+                                    <option value="rechazada">Rechazada</option>
+                                </select>
+                            </label>
+
+                            <label class="filter-field">
+                                <span>Motivo de espera</span>
+                                <select id="filterWaitReason">
+                                    <option value="">Todos los motivos</option>
+                                    <option value="documentos">Documentos del alumno</option>
+                                    <option value="encargado">Revisión del encargado</option>
+                                    <option value="culiacan">Aprobación de Culiacán</option>
+                                    <option value="pago">Pago / tesorería</option>
+                                    <option value="otra_area">Otra área</option>
+                                    <option value="alumno">Alumno no localizado</option>
+                                    <option value="otro">Otro motivo</option>
+                                </select>
+                            </label>
+
+                            <div class="filter-menu__footer">
+                                <button type="button" class="button button--secondary"
+                                    id="clearFiltersBtn">Limpiar filtros</button>
+                            </div>
+                        </div>
+                    </details>
 
                     <select id="sortOrder" aria-label="Ordenar solicitudes">
                         <option value="recent">Más recientes</option>
@@ -270,10 +293,6 @@
                     <button type="button" class="toggle-closed js-toggle-closed"
                         id="toggleClosedBoard" title="Mostrar finalizadas"
                         aria-pressed="false">🗄 Finalizadas</button>
-
-                    <button type="button" class="button button--secondary" id="clearFiltersBtn">
-                        Limpiar filtros
-                    </button>
                 </div>
 
                 <div class="kanban-board" id="kanbanBoard">
@@ -392,7 +411,8 @@
                     <label class="search-box">
                         <span>⌕</span>
                         <input type="search" id="solSearchInput"
-                            placeholder="Buscar alumno, matrícula o folio..." autocomplete="off">
+                            placeholder="Buscar alumno o folio"
+                            title="Buscar por alumno, matrícula o folio" autocomplete="off">
                     </label>
 
                     <select id="solFilterStatus" aria-label="Filtrar por estado">
@@ -415,25 +435,46 @@
                         <option value="otro">Otro</option>
                     </select>
 
-                    <select id="solFilterApproval" aria-label="Filtrar por aprobación">
-                        <option value="">Todas las aprobaciones</option>
-                        <option value="requiere">Requiere aprobación</option>
-                        <option value="pendiente">Pendiente de envío</option>
-                        <option value="enviada">Enviada a Culiacán</option>
-                        <option value="aprobada">Aprobada</option>
-                        <option value="rechazada">Rechazada</option>
-                    </select>
+                    <details class="filter-menu" id="solFilterMenu">
+                        <summary class="button button--secondary filter-menu__toggle">
+                            <span class="filter-menu__icon" aria-hidden="true">⚙</span>
+                            Más filtros
+                            <span class="filter-menu__badge" id="solFilterCount" hidden>0</span>
+                        </summary>
 
-                    <select id="solFilterWaitReason" aria-label="Filtrar por motivo de espera">
-                        <option value="">Todos los motivos</option>
-                        <option value="documentos">Documentos del alumno</option>
-                        <option value="encargado">Revisión del encargado</option>
-                        <option value="culiacan">Aprobación de Culiacán</option>
-                        <option value="pago">Pago / tesorería</option>
-                        <option value="otra_area">Otra área</option>
-                        <option value="alumno">Alumno no localizado</option>
-                        <option value="otro">Otro motivo</option>
-                    </select>
+                        <div class="filter-menu__panel">
+                            <label class="filter-field">
+                                <span>Aprobación</span>
+                                <select id="solFilterApproval">
+                                    <option value="">Todas las aprobaciones</option>
+                                    <option value="requiere">Requiere aprobación</option>
+                                    <option value="pendiente">Pendiente de envío</option>
+                                    <option value="enviada">Enviada a Culiacán</option>
+                                    <option value="aprobada">Aprobada</option>
+                                    <option value="rechazada">Rechazada</option>
+                                </select>
+                            </label>
+
+                            <label class="filter-field">
+                                <span>Motivo de espera</span>
+                                <select id="solFilterWaitReason">
+                                    <option value="">Todos los motivos</option>
+                                    <option value="documentos">Documentos del alumno</option>
+                                    <option value="encargado">Revisión del encargado</option>
+                                    <option value="culiacan">Aprobación de Culiacán</option>
+                                    <option value="pago">Pago / tesorería</option>
+                                    <option value="otra_area">Otra área</option>
+                                    <option value="alumno">Alumno no localizado</option>
+                                    <option value="otro">Otro motivo</option>
+                                </select>
+                            </label>
+
+                            <div class="filter-menu__footer">
+                                <button type="button" class="button button--secondary"
+                                    id="clearSolFiltersBtn">Limpiar filtros</button>
+                            </div>
+                        </div>
+                    </details>
 
                     <select id="solSortOrder" aria-label="Ordenar solicitudes">
                         <option value="recent">Más recientes</option>
@@ -451,9 +492,6 @@
                     <button type="button" class="button button--secondary" id="exportExcelBtn">
                         ⤓ Exportar CSV
                     </button>
-
-                    <button type="button" class="button button--secondary"
-                        id="clearSolFiltersBtn">Limpiar filtros</button>
                 </div>
 
                 <p class="table-count" id="solResultsCount" hidden></p>

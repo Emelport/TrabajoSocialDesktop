@@ -16,7 +16,7 @@ window.App = (() => {
         getCurrentUser
     } = window.AppUtils;
 
-    const APP_BUILD = "2026-12-12.3";
+    const APP_BUILD = "2026-12-12.4";
 
     /* ---------------- Utilidades defensivas ---------------- */
 
@@ -765,6 +765,33 @@ window.App = (() => {
         };
     }
 
+    function updateFilterBadge(menuSelector, badgeSelector, filterSelectors) {
+        const count = filterSelectors.filter(selector => value(selector)).length;
+        const badge = $(badgeSelector);
+        const menu = $(menuSelector);
+
+        if (badge) {
+            badge.textContent = String(count);
+            badge.hidden = count === 0;
+        }
+
+        menu?.classList.toggle("filter-menu--active", count > 0);
+    }
+
+    function updateFilterBadges() {
+        updateFilterBadge(
+            "#boardFilterMenu",
+            "#boardFilterCount",
+            ["#filterApproval", "#filterWaitReason"]
+        );
+
+        updateFilterBadge(
+            "#solFilterMenu",
+            "#solFilterCount",
+            ["#solFilterApproval", "#solFilterWaitReason"]
+        );
+    }
+
     const priorityOrder = {
         urgente: 0,
         alta: 1,
@@ -992,6 +1019,8 @@ window.App = (() => {
             counter.textContent =
                 `Mostrando ${pageRows.length} de ${requests.length} solicitud(es)`;
         }
+
+        updateFilterBadges();
     }
 
     function refresh() {
@@ -1027,6 +1056,7 @@ window.App = (() => {
             window.Views.renderReports()
         );
         renderSafely("estadísticas", renderStats);
+        updateFilterBadges();
     }
 
     function clearFilters() {
@@ -1265,6 +1295,32 @@ window.App = (() => {
         on("#filterWaitReason", "change", refresh);
         on("#clearFiltersBtn", "click", clearFilters);
         on("#sortOrder", "change", refresh);
+
+        document.querySelectorAll(".filter-menu").forEach(menu => {
+            menu.addEventListener("toggle", () => {
+                if (!menu.open) return;
+
+                document.querySelectorAll(".filter-menu[open]").forEach(other => {
+                    if (other !== menu) other.open = false;
+                });
+            });
+        });
+
+        document.addEventListener("click", event => {
+            document.querySelectorAll(".filter-menu[open]").forEach(menu => {
+                if (!menu.contains(event.target)) {
+                    menu.open = false;
+                }
+            });
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key !== "Escape") return;
+
+            document.querySelectorAll(".filter-menu[open]").forEach(menu => {
+                menu.open = false;
+            });
+        });
 
         document
             .querySelectorAll("#view-solicitudes th[data-sort]")
