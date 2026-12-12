@@ -5,6 +5,7 @@
    ============================================================ */
 
 .app-header {
+    position: relative;
     display: flex;
     align-items: stretch;
     min-height: 88px;
@@ -97,30 +98,35 @@
 }
 
 .app-header__titles {
+    position: absolute;
+    top: 27px;
+    bottom: 0;
+    left: 50%;
+    z-index: 2;
     display: flex;
-    flex: 1;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-width: 0;
-    padding: 0 10px 4px;
+    width: max-content;
+    padding: 0 10px;
     text-align: center;
+    transform: translateX(-50%);
 }
 
 .app-header__title {
     display: block;
     font-family: var(--font-family-display);
-    font-size: 22px;
+    font-size: 28px;
     font-weight: 700;
-    letter-spacing: 2.2px;
+    letter-spacing: 2.4px;
     line-height: 1;
     text-transform: uppercase;
 }
 
 .app-header__subtitle {
     display: block;
-    margin-top: 1px;
-    font-size: 10.5px;
+    margin-top: 2px;
+    font-size: 11.5px;
     font-weight: 400;
     line-height: 1.15;
     opacity: 0.94;
@@ -128,14 +134,14 @@
 
 .app-header__university {
     display: block;
-    margin-top: 2px;
+    margin-top: 3px;
     color: var(--uas-gold-bright);
-    font-size: 7.5px;
+    font-size: 8px;
     font-weight: 600;
-    letter-spacing: 2.8px;
+    letter-spacing: 3px;
     line-height: 1;
     text-transform: uppercase;
-    text-indent: 2.8px;
+    text-indent: 3px;
 }
 
 /* ============================================================
@@ -160,12 +166,12 @@
     }
 
     .app-header__title {
-        font-size: 20px;
-        letter-spacing: 1.8px;
+        font-size: 24px;
+        letter-spacing: 2.2px;
     }
 
     .app-header__subtitle {
-        font-size: 10px;
+        font-size: 10.5px;
     }
 }
 
@@ -204,22 +210,23 @@
     }
 
     .app-header__titles {
-        padding-bottom: 3px;
+        padding: 0 8px;
     }
 
     .app-header__title {
-        font-size: 18px;
-        letter-spacing: 1.6px;
+        font-size: 20px;
+        letter-spacing: 1.8px;
     }
 
     .app-header__subtitle {
-        font-size: 9.5px;
+        margin-top: 1px;
+        font-size: 9px;
         line-height: 1.1;
     }
 
     .app-header__university {
         margin-top: 1px;
-        font-size: 7px;
+        font-size: 6.5px;
         letter-spacing: 2.4px;
         text-indent: 2.4px;
     }
@@ -267,24 +274,25 @@
     }
 
     .app-header__titles {
-        padding: 0 4px 3px;
+        padding: 0 4px;
     }
 
     .app-header__title {
-        font-size: 15px;
-        letter-spacing: 0.8px;
+        font-size: 18px;
+        letter-spacing: 1px;
     }
 
     .app-header__subtitle {
-        font-size: 8.5px;
+        margin-top: 1px;
+        font-size: 9px;
         line-height: 1.1;
     }
 
     .app-header__university {
         margin-top: 1px;
-        font-size: 6px;
-        letter-spacing: 1.8px;
-        text-indent: 1.8px;
+        font-size: 6.5px;
+        letter-spacing: 2px;
+        text-indent: 2px;
     }
 
     .app-header .user-profile {
@@ -306,5 +314,22 @@
 @media (max-width: 420px) {
     .app-header__utility .breadcrumb > span {
         display: none;
+    }
+}
+
+@media (max-width: 340px) {
+    .app-header__title {
+        font-size: 17px;
+        letter-spacing: 0.6px;
+    }
+
+    .app-header__subtitle {
+        font-size: 8px;
+    }
+
+    .app-header__university {
+        font-size: 5.5px;
+        letter-spacing: 1.2px;
+        text-indent: 1.2px;
     }
 }
